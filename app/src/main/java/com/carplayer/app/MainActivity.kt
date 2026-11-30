@@ -62,6 +62,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private var baseBg = 0
     private var bgStyle = 0
     private var styleStart = 0
+    private var sideAnim = DiscView.STYLE_VINYL
     private val reqExport = 501
     private val reqImport = 502
 
@@ -199,6 +200,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
         centerCol = findViewById(R.id.centerCol)
         discCol = findViewById(R.id.discCol)
         showList = findViewById(R.id.showList)
+
+        // animazione laterale scelta nelle impostazioni (disco, cassetta, …)
+        sideAnim = Prefs.int(this, "sideAnim", DiscView.STYLE_VINYL)
+        disc.setStyle(sideAnim)
 
         // carattere robotico per titolo, tempi, barra superiore e orologio
         val robo = Fonts.display(this)
@@ -374,16 +379,29 @@ class MainActivity : Activity(), PlaybackService.Listener {
         return library.groupBy { it.folder }.maxByOrNull { it.value.size }?.key
     }
 
-    /** All'avvio ricarica l'ultimo brano (in pausa) esattamente dove l'avevi lasciato. */
+    /**
+     * All'avvio riparte subito la musica: l'ultimo brano dal punto in cui l'avevi
+     * lasciato, oppure il primo brano della cartella corrente se non ce n'è uno
+     * salvato. Non si resta mai in attesa della pressione di play.
+     */
     private fun tryRestore() {
         val s = svc ?: return
         if (library.isEmpty() || s.current != null || restored) return
         restored = true
-        val last = Prefs.str(this, "lastPath", null) ?: return
-        val t = library.firstOrNull { it.path == last } ?: return
-        val queue = library.filter { it.folder == t.folder }
-        val idx = queue.indexOfFirst { it.path == last }
-        if (idx >= 0) s.setQueue(queue, idx, false, Prefs.int(this, "lastPos", 0))
+        val last = Prefs.str(this, "lastPath", null)
+        val t = last?.let { p -> library.firstOrNull { it.path == p } }
+        val queue: List<Track>
+        val idx: Int
+        if (t != null) {
+            queue = library.filter { it.folder == t.folder }
+            idx = queue.indexOfFirst { it.path == t.path }
+        } else {
+            queue = library.filter { it.folder == folder }
+            idx = 0
+        }
+        if (idx !in queue.indices) return
+        val pos = if (t != null) Prefs.int(this, "lastPos", 0) else 0
+        s.setQueue(queue, idx, true, pos)
     }
 
     // ---------------------------------------------------------------- lista
@@ -703,12 +721,14 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val v = layoutInflater.inflate(R.layout.dialog_settings, null)
         val accentPalette = v.findViewById<LinearLayout>(R.id.accentPalette)
         val bgPalette = v.findViewById<LinearLayout>(R.id.bgPalette)
+        val animBox = v.findViewById<LinearLayout>(R.id.animBox)
         val outBox = v.findViewById<LinearLayout>(R.id.outputBox)
         val diag = v.findViewById<TextView>(R.id.audioDiag)
 
         // modifiche in sospeso: entrano in vigore solo toccando "Salva"
         var newAccent = accent
         var newBgStyle = bgStyle
+        var newAnim = sideAnim
         var newOutput = svc?.outputId ?: 0
 
         val dlg = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
@@ -751,6 +771,24 @@ class MainActivity : Activity(), PlaybackService.Listener {
             }
         }
 
+        // animazione laterale: disco in vinile, cassetta, equalizzatore o onda
+        fun paintAnims() {
+            animBox.removeAllViews()
+            for ((id, name) in DiscView.STYLE_NAMES.withIndex()) {
+                val tv = TextView(this)
+                tv.text = (if (id == newAnim) "●  " else "○  ") + name
+                tv.setTextColor(if (id == newAnim) newAccent else gray)
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                tv.typeface = listFont
+                tv.setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+                tv.setOnClickListener {
+                    newAnim = id
+                    paintAnims()
+                }
+                animBox.addView(tv)
+            }
+        }
+
         fun paintDiag() {
             val s = svc
             val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
@@ -767,6 +805,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
 
         paintPalettes()
+        paintAnims()
         paintOutputs()
         paintDiag()
         // controllo del brano in corso: dice se il file si apre e se esiste il decoder
@@ -801,6 +840,11 @@ class MainActivity : Activity(), PlaybackService.Listener {
             dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 Prefs.putInt(this, "accent", newAccent)
                 Prefs.putInt(this, "bgStyle", newBgStyle)
+                if (newAnim != sideAnim) {
+                    sideAnim = newAnim
+                    Prefs.putInt(this, "sideAnim", newAnim)
+                    disc.setStyle(newAnim)
+                }
                 svc?.setOutput(newOutput)
                 dlg.dismiss()
                 if (newAccent != accent || newBgStyle != bgStyle) recreate()
