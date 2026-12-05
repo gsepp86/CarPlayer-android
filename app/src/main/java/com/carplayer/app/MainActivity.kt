@@ -204,6 +204,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // animazione laterale scelta nelle impostazioni (disco, cassetta, …)
         sideAnim = Prefs.int(this, "sideAnim", DiscView.STYLE_VINYL)
         disc.setStyle(sideAnim)
+        // il fumo colorato prende il ritmo dal livello del suono del servizio
+        disc.levelProvider = { svc?.level ?: 0f }
 
         // carattere robotico per titolo, tempi, barra superiore e orologio
         val robo = Fonts.display(this)
@@ -771,7 +773,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             }
         }
 
-        // animazione laterale: disco in vinile, cassetta, equalizzatore o onda
+        // animazione laterale: disco, cassetta, equalizzatore, onda o fumo colorato
         fun paintAnims() {
             animBox.removeAllViews()
             for ((id, name) in DiscView.STYLE_NAMES.withIndex()) {

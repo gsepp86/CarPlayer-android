@@ -5,9 +5,9 @@ import android.media.AudioDeviceInfo
 /**
  * Motore di riproduzione usato da [PlaybackService].
  *
- * L'unica implementazione è [ExoEngine] (AndroidX Media3 / ExoPlayer): decodifica e
- * scrittura audio avvengono su thread interni alla libreria, quindi l'interfaccia
- * non viene mai bloccata dalle operazioni sull'audio.
+ * Le implementazioni sono [PcmEngine] (percorso diretto) ed [ExoEngine] (AndroidX
+ * Media3): decodifica e scrittura audio avvengono su thread dedicati o interni alla
+ * libreria, quindi l'interfaccia non viene mai bloccata dalle operazioni sull'audio.
  */
 interface PlayerEngine {
     var onPrepared: (() -> Unit)?
@@ -23,5 +23,9 @@ interface PlayerEngine {
     val positionMs: Int
     val durationMs: Int
     val isPlaying: Boolean
+
+    /** Livello del suono (0..1) per le animazioni; 0 se il motore non lo misura. */
+    val level: Float get() = 0f
+
     fun release()
 }

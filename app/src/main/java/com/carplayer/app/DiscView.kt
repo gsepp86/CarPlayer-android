@@ -10,6 +10,8 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -19,12 +21,13 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
  * Animazione laterale. Uno stile alla volta, scelto dalle impostazioni:
- * disco in vinile (predefinito), cassetta, equalizzatore, onda.
+ * disco in vinile (predefinito), cassetta, equalizzatore, onda, fumo colorato.
  *
  * Il vinile ha il disegno statico (messo in cache dalla GPU) e ruota la vista
  * intera, quindi costa quasi zero anche su autoradio lenti. Gli altri stili
@@ -38,9 +41,11 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         const val STYLE_CASSETTE = 1
         const val STYLE_EQ = 2
         const val STYLE_WAVE = 3
+        const val STYLE_SMOKE = 4
 
         /** Nomi mostrati nelle impostazioni, nello stesso ordine degli stili. */
-        val STYLE_NAMES = arrayOf("Disco in vinile", "Cassetta", "Equalizzatore", "Onda")
+        val STYLE_NAMES =
+            arrayOf("Disco in vinile", "Cassetta", "Equalizzatore", "Onda", "Fumo colorato")
     }
 
     private val density = resources.displayMetrics.density
@@ -104,6 +109,22 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         color = 0x33FFFFFF
     }
 
+    // fumo: uno sprite morbido, disegnato una volta e poi tinto e riusato
+    private val smokePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val smokeSprite: Bitmap by lazy(LazyThreadSafetyMode.NONE) { makePuff() }
+    private val smokeFilters = arrayOfNulls<PorterDuffColorFilter>(12)
+    private val smokeRect = RectF()
+
+    /** Tinta di partenza di ogni sbuffo, mescolata per non legarla all'altezza. */
+    private val smokeTint = IntArray(22) { (it * 5) % 12 }
+
+    /**
+     * Livello del suono (0..1) chiesto al servizio a ogni fotogramma: dà il ritmo
+     * al fumo. Se non c'è (nessun servizio), il fumo respira piano da solo.
+     */
+    var levelProvider: (() -> Float)? = null
+    private var level = 0f
+
     private val note = ctx.getDrawable(R.drawable.ic_note)
     private var cover: Bitmap? = null
     private var spinning = false
@@ -120,6 +141,9 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             val now = SystemClock.uptimeMillis()
             phase += (now - lastFrame).coerceIn(0L, 60L) / 1000f
             lastFrame = now
+            // il livello insegue il suono senza scatti: il fumo pulsa, non tremola
+            val target = levelProvider?.invoke() ?: 0f
+            level += (target.coerceIn(0f, 1f) - level) * 0.22f
             invalidate()
             postDelayed(this, 33)
         }
@@ -146,6 +170,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
     fun setSpinning(on: Boolean) {
         spinning = on
+        if (!on) level = 0f
         applySpin()
     }
 
@@ -217,6 +242,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     private fun rebuild() {
+        buildSmokeColors()
         hub.color = darker(accent)
         val r = min(width, height) / 2f
         if (r <= 0f) return
@@ -246,6 +272,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             STYLE_CASSETTE -> drawCassette(c)
             STYLE_EQ -> drawEq(c)
             STYLE_WAVE -> drawWave(c)
+            STYLE_SMOKE -> drawSmoke(c)
             else -> drawVinyl(c)
         }
     }
@@ -376,6 +403,112 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         }
         bar.alpha = 255
         c.drawLine(0f, base + gap, width.toFloat(), base + gap, baseline)
+    }
+
+    // ---------------------------------------------------------------- fumo colorato
+
+    /**
+     * Colori del fumo: dodici tinte ruotate intorno al colore del tema, così il fumo
+     * è colorato ma resta intonato alla schermata. Il filtro tinge lo sprite bianco.
+     */
+    private fun buildSmokeColors() {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accent, hsv)
+        val base = hsv[0]
+        for (i in smokeFilters.indices) {
+            // una tinta su quattro più spenta: il fumo non sembra una bandiera
+            val sat = if (i % 4 == 3) 0.45f else 0.62f
+            val c = Color.HSVToColor(floatArrayOf((base + i * 30f) % 360f, sat, 1f))
+            smokeFilters[i] = PorterDuffColorFilter(c, PorterDuff.Mode.SRC_IN)
+        }
+    }
+
+    /**
+     * Sbuffo bianco con bordi molto sfumati (sfocatura "finta", senza RenderScript
+     * né effetti di sistema): pochi cerchi morbidi sovrapposti, fatto una volta sola.
+     */
+    private fun makePuff(): Bitmap {
+        val s = 192
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val cc = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        fun blob(fx: Float, fy: Float, fr: Float, alpha: Int) {
+            val r = s * fr
+            p.shader = RadialGradient(
+                s * fx, s * fy, r,
+                intArrayOf(
+                    Color.argb(alpha, 255, 255, 255),
+                    Color.argb(alpha * 3 / 10, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255)
+                ),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            cc.drawCircle(s * fx, s * fy, r, p)
+        }
+        blob(0.50f, 0.50f, 0.48f, 255)
+        blob(0.34f, 0.62f, 0.34f, 180)
+        blob(0.66f, 0.38f, 0.30f, 160)
+        return b
+    }
+
+    /**
+     * Fumo sfumato e colorato a ritmo di musica: una foschia di fondo, poi gli
+     * sbuffi che nascono in basso, salgono ondeggiando e svaniscono in alto. A ogni
+     * colpo del brano diventano più luminosi e si allargano. Sono sprite morbidi
+     * al posto di una vera sfocatura: anche su autoradio lente resta leggero.
+     */
+    private fun drawSmoke(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val beat = 0.25f + 0.75f * level
+        val drift = (phase * 0.35f).toInt()
+
+        // foschia: pochi sbuffi grandissimi e lenti, danno continuità al fumo
+        for (i in 0 until 5) {
+            val life = (phase * 0.05f + i * 0.23f) % 1f
+            val y = h * 1.05f - life * h * 0.90f
+            val x = w / 2f + sin(phase * 0.35f + i * 2.1f) * w * 0.18f
+            val r = w * (0.42f + 0.10f * sin(phase * 0.5f + i))
+            val a = ((0.14f + 0.22f * beat) * 255f).toInt()
+            puff(c, x, y, r, a, (i * 3 + drift) % smokeFilters.size)
+        }
+
+        for (i in smokeTint.indices) {
+            // posizioni, velocità e dimensioni diverse per ogni sbuffo
+            val j1 = hash(i + 1)
+            val j2 = hash(i + 7)
+            val j3 = hash(i + 13)
+            val seed = i * 0.618f
+            val life = (phase * 0.16f * (0.8f + 0.4f * j1) + seed) % 1f
+            val fade = sin((life * PI).toFloat()).coerceAtLeast(0f)
+            val y = h * 1.03f - life * h * 1.12f
+            val sway = sin(phase * 0.8f + seed * 6.28f) * 0.62f +
+                sin(phase * 1.6f + seed * 3.1f) * 0.38f
+            val x = w / 2f + (sway * 0.7f + (j2 - 0.5f) * 1.6f) * w * 0.30f * (0.35f + 0.65f * life)
+            val r = w * (0.13f + 0.24f * life) * (0.75f + 0.55f * j3) * (0.85f + 0.30f * beat)
+            val a = (fade * (0.20f + 0.42f * beat) * 255f).toInt()
+            puff(c, x, y, r, a, (smokeTint[i] + drift) % smokeFilters.size)
+        }
+
+        smokePaint.alpha = 255
+        smokePaint.colorFilter = null
+    }
+
+    /** Disegna uno sbuffo tinto: lo sprite bianco prende il colore dalla tinta. */
+    private fun puff(c: Canvas, x: Float, y: Float, r: Float, alpha: Int, color: Int) {
+        if (alpha <= 0 || r <= 0f) return
+        smokeRect.set(x - r, y - r, x + r, y + r)
+        smokePaint.colorFilter = smokeFilters[color]
+        smokePaint.alpha = alpha.coerceIn(0, 255)
+        c.drawBitmap(smokeSprite, null, smokeRect, smokePaint)
+    }
+
+    /** Numero pseudo-casuale stabile (sempre lo stesso a ogni fotogramma). */
+    private fun hash(k: Int): Float {
+        val v = sin(k * 12.9898f + 78.233f) * 43758.5453f
+        return v - floor(v)
     }
 
     // ---------------------------------------------------------------- onda

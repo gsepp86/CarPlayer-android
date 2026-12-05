@@ -69,6 +69,23 @@ class PlaybackService : Service() {
             return if (d > 0) d else (current?.durationMs?.toInt() ?: 0)
         }
 
+    /**
+     * Livello del suono (0..1) per l'animazione del fumo. Il motore PCM lo misura
+     * dai campioni decodificati; ExoPlayer non li espone, quindi lì la pulsazione
+     * è stimata sul tempo del brano. In pausa è sempre zero.
+     */
+    val level: Float
+        get() {
+            if (!playing) return 0f
+            val e = engine ?: return 0f
+            if (e is ExoEngine) {
+                val beat = ((positionMs % 500) + 500) % 500 / 500f
+                val d = 1f - beat
+                return 0.20f + 0.65f * d * d
+            }
+            return e.level
+        }
+
     private var engine: PlayerEngine? = null
     private var prepared = false
     /** 0 = PCM diretto (quello del "Prova audio"), 1 = ExoPlayer se il PCM fallisce. */

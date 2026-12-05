@@ -14,6 +14,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.sqrt
 
 /**
  * Riproduzione diretta: MediaExtractor + MediaCodec + AudioTrack, lo stesso schema
@@ -41,6 +44,10 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
     @Volatile private var seekTo = -1
     @Volatile private var vol = 1f
     @Volatile private var device: AudioDeviceInfo? = null
+
+    /** Livello del suono (RMS) dell'ultimo buffer decodificato, per le animazioni. */
+    @Volatile private var amp = 0f
+    override val level: Float get() = amp
 
     /** Ogni caricamento ha un numero: i thread vecchi si fermano da soli. */
     @Volatile private var generation = 0
@@ -71,6 +78,7 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
 
     override fun pause() {
         playing = false
+        amp = 0f
     }
 
     override fun seekTo(ms: Int) {
@@ -95,6 +103,7 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
         stop = true
         playing = false
         prepared = false
+        amp = 0f
         generation++
         try { worker?.interrupt() } catch (e: Exception) { }
         worker = null
@@ -268,6 +277,7 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
                     if (buf != null) {
                         buf.position(info.offset)
                         buf.limit(info.offset + info.size)
+                        amp = measure(buf)
                         var left = info.size
                         var stuck = 0
                         while (left > 0 && alive(gen)) {
@@ -305,6 +315,30 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
                 return
             }
         }
+    }
+
+    /**
+     * Livello del brano (0..1) dai campioni PCM appena decodificati: RMS di circa
+     * 500 valori per buffer, quindi un costo trascurabile anche su autoradio lente.
+     */
+    private fun measure(buf: ByteBuffer): Float {
+        val sb = buf.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val n = sb.remaining()
+        if (n <= 0) return 0f
+        val step = (n / 512).coerceAtLeast(1)
+        var sum = 0.0
+        var count = 0
+        var i = 0
+        while (i < n) {
+            val v = sb.get(i) / 32768f
+            sum += (v * v).toDouble()
+            count++
+            i += step
+        }
+        if (count == 0) return 0f
+        val rms = sqrt(sum / count).toFloat()
+        // la musica normale sta intorno a 0,1–0,4 di RMS: risalita percettiva
+        return (rms * 3.4f).coerceIn(0f, 1f)
     }
 
     private fun sleepQuiet(ms: Long) {
