@@ -26,14 +26,18 @@ jobs:
           name: CarPlayer-apk
           path: app/build/outputs/apk/release/*.apk
 
-      # Avviato a mano (workflow_dispatch): l'APK viene allegato alla release
-      # che porta il numero di versione dell'app (versione 1.3 -> tag v1.3).
+      # L'APK viene allegato alla release che porta il numero di versione
+      # dell'app (versione 3.2 -> tag v3.2), se quella release esiste già:
+      # così ogni build pubblica anche il file da installare.
       - name: Allega l'APK alla release
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
           echo "Versione app: $V"
-          cp app/build/outputs/apk/release/app-release.apk CarPlayer.apk
-          gh release upload "v$V" CarPlayer.apk --clobber
+          if gh release view "v$V" >/dev/null 2>&1; then
+            cp app/build/outputs/apk/release/app-release.apk CarPlayer.apk
+            gh release upload "v$V" CarPlayer.apk --clobber
+          else
+            echo "Release v$V non ancora creata: l'APK resta negli artifact"
+          fi
