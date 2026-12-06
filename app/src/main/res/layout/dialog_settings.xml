@@ -116,6 +116,69 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/btnCallScreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:paddingEnd="16dp"
+            android:text="●  Schermata chiamata a tutto schermo"
+            android:textColor="@color/accent"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Al posto della schermata del telefono CarPlayer mostra la sua: a sinistra chi chiama (nome o numero, senza il tuo numero), a destra il brano in pausa, il vivavoce e il tasto grande CHIUDI che riporta alla musica. Usa il permesso «Visualizza sopra altre app»."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnCallName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:paddingEnd="16dp"
+            android:text="○  Nome e numero della chiamata (accesso notifiche)"
+            android:textColor="@color/gray"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Un'app normale non può leggere la chiamata: il nome o il numero arriva dalla notifica della chiamata, quindi serve attivare «Accesso alle notifiche» per CarPlayer nella pagina che si apre toccando la voce sopra."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnCallOwn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:paddingEnd="16dp"
+            android:text="○  Nascondi il mio numero (permesso Telefono)"
+            android:textColor="@color/gray"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Durante i vocali la chiamata risulta sul tuo numero: con questo permesso CarPlayer legge il numero dell'autoradio e, se coincide, non lo mostra a vuoto."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
             android:id="@+id/btnCallMini"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

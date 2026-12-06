@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.KeyEvent
 import java.util.concurrent.Executors
@@ -110,6 +111,40 @@ class PlaybackService : Service() {
     private var inCall = false
     private var callStartedAt = 0L
     private var callWasVisible = false
+    /** La schermata di chiamata a tutto schermo è davanti: la barra flottante non serve. */
+    var callScreenVisible = false
+        private set
+    private var callUiDismissed = false
+
+    /** Usati dalla schermata di chiamata. */
+    val inCallNow: Boolean get() = inCall
+    val ringingNow: Boolean get() = audio.mode == AudioManager.MODE_RINGTONE
+    val callStartedAtMs: Long get() = callStartedAt
+    val speakerAvailable: Boolean
+        get() = try {
+            audio.mode == AudioManager.MODE_IN_CALL ||
+                audio.mode == AudioManager.MODE_IN_COMMUNICATION
+        } catch (e: Exception) { false }
+    val speakerOn: Boolean
+        get() = try { audio.isSpeakerphoneOn } catch (e: Exception) { false }
+
+    fun toggleSpeaker() {
+        try {
+            audio.isSpeakerphoneOn = !audio.isSpeakerphoneOn
+        } catch (e: Exception) {
+            lastError = "Vivavoce non disponibile"
+        }
+    }
+
+    fun setCallScreenVisible(visible: Boolean) {
+        callScreenVisible = visible
+        if (visible) mini?.hide() else miniUpdate()
+    }
+
+    /** Il tasto ✕ chiude solo la schermata: la chiamata resta, la barra torna. */
+    fun dismissCallScreen() {
+        callUiDismissed = true
+    }
     private val callWatch = object : Runnable {
         override fun run() {
             checkCallState()
@@ -390,6 +425,8 @@ class PlaybackService : Service() {
         if (now) {
             callStartedAt = System.currentTimeMillis()
             callWasVisible = uiVisible
+            callUiDismissed = false
+            launchCallScreen()
             miniUpdate()
         } else {
             mini?.hide()
@@ -399,10 +436,33 @@ class PlaybackService : Service() {
         }
     }
 
+    /**
+     * Apre la schermata di chiamata a tutto schermo al posto di quella dell'autoradio.
+     * Serve il permesso delle finestre sopra le app: senza, Android 10 blocca l'apertura
+     * di una schermata da parte di un servizio in background.
+     */
+    private fun launchCallScreen() {
+        if (callUiDismissed) return
+        if (!Prefs.bool(this, "callScreen", true)) return
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return
+        try {
+            startActivity(
+                Intent(this, CallScreenActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            )
+        } catch (e: Exception) {
+            lastError = "Schermata chiamata non aperta"
+        }
+    }
+
     /** Mostra, aggiorna o nasconde la barra sopra le altre app. */
     private fun miniUpdate() {
         val ringing = audio.mode == AudioManager.MODE_RINGTONE
-        val wanted = inCall && !uiVisible && Prefs.bool(this, "callMini", true) &&
+        val wanted = inCall && !uiVisible && !callScreenVisible &&
+            Prefs.bool(this, "callMini", true) &&
             (playing || ringing || mini != null)
         if (!wanted) {
             mini?.hide()

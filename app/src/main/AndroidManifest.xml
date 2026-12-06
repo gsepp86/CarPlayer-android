@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- barra del player sopra la schermata del telefono durante chiamate e vocali -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- numero dell'autoradio: serve solo a nasconderlo se coincide con la chiamata -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -31,9 +33,27 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CallScreenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/AppTheme" />
+
         <service
             android:name=".PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- nome e numero della chiamata: si attiva da ingranaggio > CHIAMATE -->
+        <service
+            android:name=".CallNotificationListener"
+            android:exported="true"
+            android:label="CarPlayer"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

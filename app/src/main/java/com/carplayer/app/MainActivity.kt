@@ -71,6 +71,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private var sideAnim = DiscView.STYLE_VINYL
     private val reqExport = 501
     private val reqImport = 502
+    private val reqPhone = 503
 
     private var svc: PlaybackService? = null
     private var library: List<Track> = emptyList()
@@ -372,6 +373,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (code == reqPhone) {
+            readSelfNumber()
+            return
+        }
         if (hasPermission()) {
             loadLibrary()
             ui.postDelayed({ maybeOfferOverlay() }, 800)
@@ -703,6 +708,32 @@ class MainActivity : Activity(), PlaybackService.Listener {
             .show()
     }
 
+    /** Legge il numero dell'autoradio (se lo espone), per non mostrarlo come chiamante. */
+    private fun readSelfNumber() {
+        try {
+            val tm = getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager
+            val n = tm.line1Number
+            if (n.isNullOrBlank()) {
+                toast("Numero non disponibile su questa autoradio")
+            } else {
+                Prefs.putStr(this, "selfNumber", n)
+                toast("Numero salvato: se la chiamata è sul tuo numero non lo mostro")
+            }
+        } catch (e: Exception) {
+            toast("Permesso Telefono non concesso")
+        }
+    }
+
+    /** «Accesso alle notifiche» concesso a CarPlayer? */
+    private fun notifAccess(): Boolean {
+        val flat = try {
+            Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        return flat.contains(packageName)
+    }
+
     /** Apre la pagina di sistema dove si concede il permesso delle finestre sopra le app. */
     private fun openOverlaySettings() {
         try {
@@ -1004,6 +1035,73 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 } else {
                     paintCallMini()
                 }
+            }
+        }
+
+        // schermata di chiamata a tutto schermo
+        val callScreen = v.findViewById<TextView>(R.id.btnCallScreen)
+        fun paintCallScreen() {
+            val on = Prefs.bool(this, "callScreen", true)
+            val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+            callScreen.text = (if (on) "●  " else "○  ") +
+                "Schermata chiamata a tutto schermo" +
+                if (on && !perm) "  (manca il permesso)" else ""
+            callScreen.setTextColor(if (on) accent else gray)
+        }
+        paintCallScreen()
+        callScreen.setOnClickListener {
+            val on = Prefs.bool(this, "callScreen", true)
+            Prefs.putBool(this, "callScreen", !on)
+            if (!on) {
+                Prefs.putBool(this, "overlayAsked", true)
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                    dlg.dismiss()
+                    openOverlaySettings()
+                    toast("Concedi «Visualizza sopra altre app», poi torna in CarPlayer")
+                    return@setOnClickListener
+                }
+            }
+            paintCallScreen()
+        }
+
+        // nome e numero dalla notifica della chiamata
+        val callName = v.findViewById<TextView>(R.id.btnCallName)
+        fun paintCallName() {
+            val on = notifAccess()
+            callName.text = (if (on) "●  " else "○  ") + "Nome e numero della chiamata" +
+                if (on) "" else "  (accesso notifiche)"
+            callName.setTextColor(if (on) accent else gray)
+        }
+        paintCallName()
+        callName.setOnClickListener {
+            try {
+                dlg.dismiss()
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                toast("Attiva CarPlayer in «Accesso alle notifiche»")
+            } catch (e: Exception) {
+                toast("Impostazioni > Notifiche > Accesso alle notifiche")
+            }
+        }
+
+        // numero personale da nascondere
+        val callOwn = v.findViewById<TextView>(R.id.btnCallOwn)
+        fun paintCallOwn() {
+            val on = Build.VERSION.SDK_INT >= 23 &&
+                checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
+                PackageManager.PERMISSION_GRANTED
+            callOwn.text = (if (on) "●  " else "○  ") + "Nascondi il mio numero"
+            callOwn.setTextColor(if (on) accent else gray)
+        }
+        paintCallOwn()
+        callOwn.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 23 &&
+                checkSelfPermission(Manifest.permission.READ_PHONE_STATE) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), reqPhone)
+            } else {
+                readSelfNumber()
+                paintCallOwn()
             }
         }
 
