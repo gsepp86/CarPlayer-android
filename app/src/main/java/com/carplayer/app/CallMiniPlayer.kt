@@ -37,6 +37,8 @@ class CallMiniPlayer(private val svc: PlaybackService) {
     private var tvArtist: TextView? = null
     private var ivCover: ImageView? = null
     private var btnPlay: ImageButton? = null
+    private var btnAnswer: TextView? = null
+    private var accentColor = Themes.DEFAULT_ACCENT
 
     private val dp: Float get() = svc.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -48,6 +50,7 @@ class CallMiniPlayer(private val svc: PlaybackService) {
     fun show() {
         if (win != null || !canShow()) return
         val accent = Themes.accent(svc)
+        accentColor = accent
         val bg = Themes.bgStyle(svc).end
 
         val bar = LinearLayout(svc).apply {
@@ -94,10 +97,15 @@ class CallMiniPlayer(private val svc: PlaybackService) {
         texts.addView(tvArtist)
         bar.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        bar.addView(icon(R.drawable.ic_prev, 40, Color.WHITE) { svc.prev() })
+        // come il banner di Google Maps: rispondi alla chiamata in arrivo…
+        btnAnswer = pill("RISPONDI", accent) { svc.acceptCall() }
+        bar.addView(btnAnswer)
+
         btnPlay = icon(R.drawable.ic_play, 46, accent) { svc.togglePlay() }
         bar.addView(btnPlay)
-        bar.addView(icon(R.drawable.ic_next, 40, Color.WHITE) { svc.next() })
+
+        // …e chiudi quella in corso (o rifiuta se sta squillando)
+        bar.addView(pill("CHIUDI", 0xFFFF5A5A.toInt()) { svc.endCall() })
 
         val open = TextView(svc).apply {
             text = "APRI"
@@ -152,14 +160,15 @@ class CallMiniPlayer(private val svc: PlaybackService) {
         update()
     }
 
-    /** Aggiorna brano, copertina e stato del play (chiamata dal servizio). */
-    fun update() {
+    /** Aggiorna lo stato della chiamata, il brano e il play (chiamata dal servizio). */
+    fun update(ringing: Boolean = false) {
         if (win == null) return
         val t = svc.current
         tvTitle?.text = t?.title ?: "CarPlayer"
-        tvArtist?.text = t?.let {
-            it.artist.takeIf { a -> a.isNotBlank() } ?: Library.label(it.folder)
-        } ?: ""
+        // al posto dell'autore: lo stato della chiamata, come nel banner di Maps
+        tvArtist?.text = if (ringing) "CHIAMATA IN ARRIVO" else "CHIAMATA IN CORSO"
+        tvArtist?.setTextColor(if (ringing) accentColor else 0xFFD4DBE5.toInt())
+        btnAnswer?.visibility = if (ringing) View.VISIBLE else View.GONE
         btnPlay?.setImageResource(if (svc.playing) R.drawable.ic_pause else R.drawable.ic_play)
         val c = svc.cover
         if (c != null) {
@@ -175,6 +184,31 @@ class CallMiniPlayer(private val svc: PlaybackService) {
             wm.removeView(v)
         } catch (e: Exception) { }
     }
+
+    /** Tastino con etichetta (RISPONDI, CHIUDI) nel colore indicato. */
+    private fun pill(label: String, color: Int, tap: () -> Unit): TextView =
+        TextView(svc).apply {
+            text = label
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.06f
+            gravity = Gravity.CENTER
+            setPadding(px(12), px(10), px(12), px(10))
+            background = GradientDrawable().apply {
+                cornerRadius = px(22).toFloat()
+                setColor(alpha(color, 0.18f))
+                setStroke(px(1).coerceAtLeast(1), alpha(color, 0.7f))
+            }
+            setOnClickListener { tap() }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = px(4)
+                marginEnd = px(4)
+            }
+        }
 
     private fun icon(res: Int, size: Int, tint: Int, tap: () -> Unit): ImageButton =
         ImageButton(svc).apply {

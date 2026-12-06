@@ -20,6 +20,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.telecom.TelecomManager
+import android.view.KeyEvent
 import java.util.concurrent.Executors
 
 /**
@@ -372,9 +374,14 @@ class PlaybackService : Service() {
         val mode = audio.mode
         @Suppress("DEPRECATION")
         val hf = try { audio.isBluetoothScoOn } catch (e: Exception) { false }
+        val telecom = if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                (getSystemService(Context.TELECOM_SERVICE) as? TelecomManager)?.isInCall == true
+            } catch (e: Exception) { false }
+        } else false
         val now = mode == AudioManager.MODE_IN_CALL ||
             mode == AudioManager.MODE_IN_COMMUNICATION ||
-            mode == AudioManager.MODE_RINGTONE || hf
+            mode == AudioManager.MODE_RINGTONE || hf || telecom
         if (now == inCall) {
             if (now) miniUpdate()
             return
@@ -394,15 +401,35 @@ class PlaybackService : Service() {
 
     /** Mostra, aggiorna o nasconde la barra sopra le altre app. */
     private fun miniUpdate() {
-        val wanted = inCall && !uiVisible && current != null &&
-            Prefs.bool(this, "callMini", true) && (playing || mini != null)
+        val ringing = audio.mode == AudioManager.MODE_RINGTONE
+        val wanted = inCall && !uiVisible && Prefs.bool(this, "callMini", true) &&
+            (playing || ringing || mini != null)
         if (!wanted) {
             mini?.hide()
             return
         }
         val m = mini ?: CallMiniPlayer(this).also { mini = it }
         m.show()
-        m.update()
+        m.update(ringing)
+    }
+
+    /**
+     * Risponde alla chiamata che sta squillando, come il tasto dell'auricolare.
+     * Senza il permesso di dialer l'unico modo è simulare quel tasto: è lo stesso
+     * segnale che manda il volante, quindi lo gestisce il telefono/telecom.
+     */
+    fun acceptCall() = headsetHook()
+
+    /** Chiude la chiamata in corso (o la rifiuta, se sta squillando). */
+    fun endCall() = headsetHook()
+
+    private fun headsetHook() {
+        try {
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HEADSETHOOK))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HEADSETHOOK))
+        } catch (e: Exception) {
+            lastError = "Tasto chiamata non disponibile"
+        }
     }
 
     // ---------------------------------------------------------------- motore
