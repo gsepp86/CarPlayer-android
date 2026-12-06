@@ -132,7 +132,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Durante una chiamata o un vocale l'autoradio apre la schermata del telefono a tutto schermo e copre il player. Con questa voce sopra quella schermata resta un banner con il brano, la scritta «chiamata in corso», RISPONDI, CHIUDI e APRI. Serve il permesso «Visualizza sopra altre app»."
+            android:text="Durante una chiamata o un vocale l'autoradio apre la schermata del telefono a tutto schermo e copre il player. Con questa voce al bordo sinistro resta un pannello con il brano, l'animazione «in pausa», la scritta «chiamata in corso», RISPONDI, CHIUDI e APRI, senza coprire il centro della schermata telefonica. Serve il permesso «Visualizza sopra altre app»."
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
