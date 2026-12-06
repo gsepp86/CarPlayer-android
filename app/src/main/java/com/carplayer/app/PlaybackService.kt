@@ -100,6 +100,20 @@ class PlaybackService : Service() {
     /** Volume abbassato mentre un'altra app (WhatsApp, navigatore, chiamata) sta suonando. */
     private var ducked = false
     private var duckToken = 0
+
+    /** La schermata del player è davanti: la barra sopra le altre app non serve. */
+    var uiVisible = false
+        private set
+    private var mini: CallMiniPlayer? = null
+    private var inCall = false
+    private var callStartedAt = 0L
+    private var callWasVisible = false
+    private val callWatch = object : Runnable {
+        override fun run() {
+            checkCallState()
+            main.postDelayed(this, 1000)
+        }
+    }
     private val history = ArrayList<Int>()
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -146,6 +160,7 @@ class PlaybackService : Service() {
                 NotificationChannel(CHANNEL, "Riproduzione", NotificationManager.IMPORTANCE_LOW)
             )
         }
+        main.postDelayed(callWatch, 1200)
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -166,6 +181,9 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         savePosition()
+        main.removeCallbacks(callWatch)
+        mini?.hide()
+        mini = null
         abandonFocus()
         session.release()
         engine?.release()
@@ -323,6 +341,68 @@ class PlaybackService : Service() {
         val t = current ?: return
         Prefs.putStr(this, "lastPath", t.path)
         Prefs.putInt(this, "lastPos", positionMs)
+    }
+
+    // ---------------------------------------------------------------- chiamate e barra sopra le app
+
+    /** La schermata principale dice quando è davanti: così la barra flottante si nasconde. */
+    fun setUiVisible(visible: Boolean) {
+        uiVisible = visible
+        if (visible) mini?.hide() else miniUpdate()
+    }
+
+    /** Riapre il player (a fine chiamata, o dal tasto APRI della barra). */
+    fun openPlayer() {
+        try {
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                )
+            )
+        } catch (e: Exception) { }
+    }
+
+    /**
+     * Sorveglia chiamate e vivavoce Bluetooth (HF): quando l'autoradio apre la sua
+     * schermata a tutto schermo il player verrebbe coperto, quindi si mostra una
+     * barra compatta sopra le altre app. A fine chiamata il player torna davanti,
+     * se era visibile quando la chiamata è iniziata.
+     */
+    private fun checkCallState() {
+        val mode = audio.mode
+        @Suppress("DEPRECATION")
+        val hf = try { audio.isBluetoothScoOn } catch (e: Exception) { false }
+        val now = mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            mode == AudioManager.MODE_RINGTONE || hf
+        if (now == inCall) {
+            if (now) miniUpdate()
+            return
+        }
+        inCall = now
+        if (now) {
+            callStartedAt = System.currentTimeMillis()
+            callWasVisible = uiVisible
+            miniUpdate()
+        } else {
+            mini?.hide()
+            val lasted = System.currentTimeMillis() - callStartedAt
+            if (callWasVisible && lasted > 2500) openPlayer()
+            callWasVisible = false
+        }
+    }
+
+    /** Mostra, aggiorna o nasconde la barra sopra le altre app. */
+    private fun miniUpdate() {
+        val wanted = inCall && !uiVisible && current != null &&
+            Prefs.bool(this, "callMini", true) && (playing || mini != null)
+        if (!wanted) {
+            mini?.hide()
+            return
+        }
+        val m = mini ?: CallMiniPlayer(this).also { mini = it }
+        m.show()
+        m.update()
     }
 
     // ---------------------------------------------------------------- motore
@@ -549,6 +629,7 @@ class PlaybackService : Service() {
         updateSession()
         updateNotification()
         listener?.onPlaybackChanged()
+        miniUpdate()
     }
 
     private fun updateSession() {

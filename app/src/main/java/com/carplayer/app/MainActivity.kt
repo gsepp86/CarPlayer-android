@@ -24,8 +24,11 @@ import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.provider.Settings
+import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextWatcher
 import android.text.style.RelativeSizeSpan
 import android.os.Build
 import android.os.Bundle
@@ -38,7 +41,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.widget.BaseAdapter
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -47,6 +52,7 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.text.Normalizer
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
@@ -74,6 +80,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private var favSet: Set<String> = emptySet()
     private var restored = false
     private var userSeeking = false
+    private var overlayPrompted = false
+    /** accenti ignorati dalla ricerca: «perche» trova anche «Perché» */
+    private val marks = "\\p{Mn}+".toRegex()
     // dopo un salto la barra resta ferma sul punto scelto finché il motore non ci arriva
     private var seekTarget = -1
     private var seekTargetAt = 0L
@@ -140,6 +149,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val s = (b as PlaybackService.LocalBinder).get()
             svc = s
             s.listener = this@MainActivity
+            s.setUiVisible(true)
             tryRestore()
             render()
         }
@@ -243,6 +253,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         tvEmpty.setOnClickListener { if (library.isEmpty()) ensurePermission() }
         // impostazioni: tema con palette colori e uscita audio
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
+        // lente: cerca un brano fra tutte le cartelle di musica
+        findViewById<View>(R.id.btnSearch).setOnClickListener { showSearch() }
         // tocco sullo stato in alto: cambia al volo l'uscita audio
         tvStatus.setOnClickListener {
             val s = svc ?: return@setOnClickListener
@@ -288,11 +300,14 @@ class MainActivity : Activity(), PlaybackService.Listener {
     override fun onStart() {
         super.onStart()
         ui.post(ticker)
+        svc?.setUiVisible(true)
         if (library.isNotEmpty()) loadLibrary() // aggiorna se hai aggiunto brani
+        if (hasPermission()) ui.postDelayed({ maybeOfferOverlay() }, 1800)
     }
 
     override fun onStop() {
         ui.removeCallbacks(ticker)
+        svc?.setUiVisible(false)
         svc?.savePosition()
         super.onStop()
     }
@@ -357,8 +372,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
-        if (hasPermission()) loadLibrary()
-        else showEmpty("Tocca qui per consentire l'accesso alla musica")
+        if (hasPermission()) {
+            loadLibrary()
+            ui.postDelayed({ maybeOfferOverlay() }, 800)
+        } else {
+            showEmpty("Tocca qui per consentire l'accesso alla musica")
+        }
     }
 
     private fun loadLibrary() {
@@ -551,6 +570,151 @@ class MainActivity : Activity(), PlaybackService.Listener {
             )
         }
         d.show()
+    }
+
+    // ---------------------------------------------------------------- ricerca
+
+    /**
+     * Lente in alto: cerca un brano in tutte le cartelle di musica, per titolo,
+     * autore o nome della cartella. Il risultato scelto parte subito, con la coda
+     * della sua cartella (così "successivo" continua in modo naturale).
+     */
+    private fun showSearch() {
+        if (library.isEmpty()) {
+            toast("Nessun brano nella libreria")
+            return
+        }
+        val v = layoutInflater.inflate(R.layout.dialog_search, null)
+        val input = v.findViewById<EditText>(R.id.searchInput)
+        val results = v.findViewById<ListView>(R.id.searchList)
+        val emptyView = v.findViewById<TextView>(R.id.searchEmpty)
+        var found: List<Track> = emptyList()
+
+        val ad = object : BaseAdapter() {
+            override fun getCount() = found.size
+            override fun getItem(position: Int): Any = found[position]
+            override fun getItemId(position: Int) = position.toLong()
+
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = convertView ?: layoutInflater.inflate(R.layout.item_track, parent, false)
+                val t = found[position]
+                val cur = svc?.current?.path == t.path
+                row.findViewById<TextView>(R.id.itTitle).apply {
+                    text = smallCaps(t.title)
+                    setTextColor(if (cur) accent else white)
+                    typeface = listFont
+                }
+                val where = Library.label(t.folder)
+                row.findViewById<TextView>(R.id.itArtist).apply {
+                    text = if (t.artist.isBlank()) where else t.artist + "  ·  " + where
+                    typeface = listFont
+                }
+                row.findViewById<ImageView>(R.id.itFav).visibility =
+                    if (t.path in favSet) View.VISIBLE else View.GONE
+                row.setBackgroundColor(if (cur) (accent and 0x00FFFFFF) or 0x22000000 else 0)
+                return row
+            }
+        }
+        results.adapter = ad
+
+        fun filter(q: String) {
+            val n = norm(q)
+            val list = if (n.isEmpty()) library else library.filter {
+                norm(it.title).contains(n) || norm(it.artist).contains(n) ||
+                    norm(Library.label(it.folder)).contains(n)
+            }
+            found = list.sortedBy { norm(it.title) }.take(400)
+            emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
+            ad.notifyDataSetChanged()
+        }
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) = filter(s?.toString().orEmpty())
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+        })
+
+        val dlg = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setView(v)
+            .setNegativeButton("Chiudi", null)
+            .create()
+        results.setOnItemClickListener { _, _, pos, _ ->
+            playSearchResult(found.getOrNull(pos))
+            dlg.dismiss()
+        }
+        dlg.setOnShowListener {
+            dlg.window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.62f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.85f).toInt()
+            )
+            dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            input.requestFocus()
+        }
+        dlg.show()
+        filter("")
+    }
+
+    /** Fa partire subito il brano trovato, con la coda della cartella a cui appartiene. */
+    private fun playSearchResult(t: Track?) {
+        val track = t ?: return
+        val s = svc ?: return
+        if (folder != track.folder || viewFavs) {
+            folder = track.folder
+            viewFavs = false
+            Prefs.putStr(this, "folder", folder)
+            Prefs.putStr(this, "view", "folder")
+        }
+        val q = library.filter { it.folder == track.folder }
+        val i = q.indexOfFirst { it.path == track.path }
+        if (i >= 0) s.setQueue(q, i, true) else s.setQueue(listOf(track), 0, true)
+        refreshList()
+        scrollToCurrent(true)
+        toast(track.title)
+    }
+
+    /** Minuscole e senza accenti: «perche» trova anche «Perché». */
+    private fun norm(s: String): String =
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(marks, "").trim()
+
+    // ---------------------------------------------------------------- chiamate
+
+    /**
+     * Quando l'autoradio apre a tutto schermo la schermata del telefono (chiamata o
+     * vocale in corso) il player resta sotto. Con il permesso «Visualizza sopra altre
+     * app» CarPlayer mostra una barra compatta con brano e comandi sopra quella
+     * schermata. Il permesso si chiede una volta sola, al primo avvio.
+     */
+    private fun maybeOfferOverlay() {
+        if (overlayPrompted || isFinishing) return
+        if (Prefs.bool(this, "overlayAsked", false)) return
+        overlayPrompted = true
+        Prefs.putBool(this, "overlayAsked", true)
+        if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) return
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Player sopra le chiamate")
+            .setMessage(
+                "Quando l'autoradio apre la schermata del telefono (chiamata o vocale in corso) " +
+                    "il player resta nascosto sotto.\n\nCarPlayer può mostrare una barra con il " +
+                    "brano, la copertina e i comandi sopra quella schermata.\n\nServe il permesso " +
+                    "«Visualizza sopra altre app»."
+            )
+            .setPositiveButton("Consenti") { _, _ -> openOverlaySettings() }
+            .setNegativeButton("Non ora") { _, _ -> Prefs.putBool(this, "callMini", false) }
+            .show()
+    }
+
+    /** Apre la pagina di sistema dove si concede il permesso delle finestre sopra le app. */
+    private fun openOverlaySettings() {
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + packageName)
+                )
+            )
+        } catch (e: Exception) {
+            toast("Impostazioni > App > CarPlayer > Visualizza sopra altre app")
+        }
     }
 
     // ---------------------------------------------------------------- preferiti
@@ -816,6 +980,33 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val line = "\n" + probeTrack(t)
             runOnUiThread { diag.append(line) }
         }.start()
+        // chiamate: barra del player sopra la schermata del telefono
+        val callMini = v.findViewById<TextView>(R.id.btnCallMini)
+        fun paintCallMini() {
+            val on = Prefs.bool(this, "callMini", true)
+            val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+            callMini.text = (if (on) "●  " else "○  ") + "Barra del player sopra le chiamate" +
+                if (on && !perm) "  (manca il permesso)" else ""
+            callMini.setTextColor(if (on) accent else gray)
+        }
+        paintCallMini()
+        callMini.setOnClickListener {
+            if (Prefs.bool(this, "callMini", true)) {
+                Prefs.putBool(this, "callMini", false)
+                paintCallMini()
+            } else {
+                Prefs.putBool(this, "callMini", true)
+                Prefs.putBool(this, "overlayAsked", true)
+                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                    dlg.dismiss()
+                    openOverlaySettings()
+                    toast("Concedi «Visualizza sopra altre app», poi torna in CarPlayer")
+                } else {
+                    paintCallMini()
+                }
+            }
+        }
+
         v.findViewById<TextView>(R.id.btnExport).setOnClickListener {
             dlg.dismiss()
             exportFavorites()
