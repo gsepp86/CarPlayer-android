@@ -76,7 +76,6 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
             svc = s
             bound = true
             s.listener = this@CallScreenActivity
-            s.setCallScreenVisible(true)
             render()
         }
 
@@ -226,13 +225,11 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
 
     override fun onStart() {
         super.onStart()
-        svc?.setCallScreenVisible(true)
         ui.post(tick)
     }
 
     override fun onStop() {
         ui.removeCallbacks(tick)
-        svc?.setCallScreenVisible(false)
         super.onStop()
     }
 

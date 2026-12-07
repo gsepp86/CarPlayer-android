@@ -104,16 +104,12 @@ class PlaybackService : Service() {
     private var ducked = false
     private var duckToken = 0
 
-    /** La schermata del player è davanti: la barra sopra le altre app non serve. */
+    /** La schermata del player è davanti: a fine chiamata si torna qui. */
     var uiVisible = false
         private set
-    private var mini: CallMiniPlayer? = null
     private var inCall = false
     private var callStartedAt = 0L
     private var callWasVisible = false
-    /** La schermata di chiamata a tutto schermo è davanti: la barra flottante non serve. */
-    var callScreenVisible = false
-        private set
     private var callUiDismissed = false
 
     /** Usati dalla schermata di chiamata. */
@@ -134,11 +130,6 @@ class PlaybackService : Service() {
         } catch (e: Exception) {
             lastError = "Vivavoce non disponibile"
         }
-    }
-
-    fun setCallScreenVisible(visible: Boolean) {
-        callScreenVisible = visible
-        if (visible) mini?.hide() else miniUpdate()
     }
 
     /** Il tasto ✕ chiude solo la schermata: la chiamata resta, la barra torna. */
@@ -219,8 +210,6 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         savePosition()
         main.removeCallbacks(callWatch)
-        mini?.hide()
-        mini = null
         abandonFocus()
         session.release()
         engine?.release()
@@ -382,10 +371,9 @@ class PlaybackService : Service() {
 
     // ---------------------------------------------------------------- chiamate e barra sopra le app
 
-    /** La schermata principale dice quando è davanti: così la barra flottante si nasconde. */
+    /** La schermata principale dice quando è davanti: a fine chiamata si torna qui. */
     fun setUiVisible(visible: Boolean) {
         uiVisible = visible
-        if (visible) mini?.hide() else miniUpdate()
     }
 
     /** Riapre il player (a fine chiamata, o dal tasto APRI della barra). */
@@ -400,10 +388,9 @@ class PlaybackService : Service() {
     }
 
     /**
-     * Sorveglia chiamate e vivavoce Bluetooth (HF): quando l'autoradio apre la sua
-     * schermata a tutto schermo il player verrebbe coperto, quindi si mostra una
-     * barra compatta sopra le altre app. A fine chiamata il player torna davanti,
-     * se era visibile quando la chiamata è iniziata.
+     * Sorveglia chiamate e vivavoce Bluetooth (HF): all'inizio di una chiamata apre la
+     * schermata di chiamata a tutto schermo di CarPlayer. A fine chiamata il player
+     * torna davanti, se era visibile quando la chiamata è iniziata.
      */
     private fun checkCallState() {
         val mode = audio.mode
@@ -417,19 +404,14 @@ class PlaybackService : Service() {
         val now = mode == AudioManager.MODE_IN_CALL ||
             mode == AudioManager.MODE_IN_COMMUNICATION ||
             mode == AudioManager.MODE_RINGTONE || hf || telecom
-        if (now == inCall) {
-            if (now) miniUpdate()
-            return
-        }
+        if (now == inCall) return
         inCall = now
         if (now) {
             callStartedAt = System.currentTimeMillis()
             callWasVisible = uiVisible
             callUiDismissed = false
             launchCallScreen()
-            miniUpdate()
         } else {
-            mini?.hide()
             val lasted = System.currentTimeMillis() - callStartedAt
             if (callWasVisible && lasted > 2500) openPlayer()
             callWasVisible = false
@@ -456,21 +438,6 @@ class PlaybackService : Service() {
         } catch (e: Exception) {
             lastError = "Schermata chiamata non aperta"
         }
-    }
-
-    /** Mostra, aggiorna o nasconde la barra sopra le altre app. */
-    private fun miniUpdate() {
-        val ringing = audio.mode == AudioManager.MODE_RINGTONE
-        val wanted = inCall && !uiVisible && !callScreenVisible &&
-            Prefs.bool(this, "callMini", true) &&
-            (playing || ringing || mini != null)
-        if (!wanted) {
-            mini?.hide()
-            return
-        }
-        val m = mini ?: CallMiniPlayer(this).also { mini = it }
-        m.show()
-        m.update(ringing)
     }
 
     /**
@@ -716,7 +683,6 @@ class PlaybackService : Service() {
         updateSession()
         updateNotification()
         listener?.onPlaybackChanged()
-        miniUpdate()
     }
 
     private fun updateSession() {

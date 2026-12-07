@@ -684,10 +684,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
     // ---------------------------------------------------------------- chiamate
 
     /**
-     * Quando l'autoradio apre a tutto schermo la schermata del telefono (chiamata o
-     * vocale in corso) il player resta sotto. Con il permesso «Visualizza sopra altre
-     * app» CarPlayer mostra una barra compatta con brano e comandi sopra quella
-     * schermata. Il permesso si chiede una volta sola, al primo avvio.
+     * All'inizio di una chiamata CarPlayer apre la sua schermata a tutto schermo al
+     * posto di quella dell'autoradio; per farlo da un servizio in background serve il
+     * permesso «Visualizza sopra altre app». Si chiede una volta sola, al primo avvio.
      */
     private fun maybeOfferOverlay() {
         if (overlayPrompted || isFinishing) return
@@ -696,15 +695,15 @@ class MainActivity : Activity(), PlaybackService.Listener {
         Prefs.putBool(this, "overlayAsked", true)
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) return
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Player sopra le chiamate")
+            .setTitle("Schermata di chiamata di CarPlayer")
             .setMessage(
-                "Quando l'autoradio apre la schermata del telefono (chiamata o vocale in corso) " +
-                    "il player resta nascosto sotto.\n\nCarPlayer può mostrare una barra con il " +
-                    "brano, la copertina e i comandi sopra quella schermata.\n\nServe il permesso " +
-                    "«Visualizza sopra altre app»."
+                "Durante una chiamata l'autoradio apre la sua schermata del telefono a tutto " +
+                    "schermo e copre il player.\n\nCarPlayer può mostrare al suo posto la sua " +
+                    "schermata, con chi chiama, il brano in pausa e il tasto CHIUDI che riporta " +
+                    "alla musica.\n\nServe il permesso «Visualizza sopra altre app»."
             )
             .setPositiveButton("Consenti") { _, _ -> openOverlaySettings() }
-            .setNegativeButton("Non ora") { _, _ -> Prefs.putBool(this, "callMini", false) }
+            .setNegativeButton("Non ora") { _, _ -> }
             .show()
     }
 
@@ -1011,33 +1010,6 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val line = "\n" + probeTrack(t)
             runOnUiThread { diag.append(line) }
         }.start()
-        // chiamate: barra del player sopra la schermata del telefono
-        val callMini = v.findViewById<TextView>(R.id.btnCallMini)
-        fun paintCallMini() {
-            val on = Prefs.bool(this, "callMini", true)
-            val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
-            callMini.text = (if (on) "●  " else "○  ") + "Barra del player sopra le chiamate" +
-                if (on && !perm) "  (manca il permesso)" else ""
-            callMini.setTextColor(if (on) accent else gray)
-        }
-        paintCallMini()
-        callMini.setOnClickListener {
-            if (Prefs.bool(this, "callMini", true)) {
-                Prefs.putBool(this, "callMini", false)
-                paintCallMini()
-            } else {
-                Prefs.putBool(this, "callMini", true)
-                Prefs.putBool(this, "overlayAsked", true)
-                if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-                    dlg.dismiss()
-                    openOverlaySettings()
-                    toast("Concedi «Visualizza sopra altre app», poi torna in CarPlayer")
-                } else {
-                    paintCallMini()
-                }
-            }
-        }
-
         // schermata di chiamata a tutto schermo
         val callScreen = v.findViewById<TextView>(R.id.btnCallScreen)
         fun paintCallScreen() {
