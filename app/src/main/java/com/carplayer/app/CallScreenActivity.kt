@@ -270,7 +270,7 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
         val t = s.current
         tvTrack.text = t?.title ?: "Nessun brano"
         tvTrackArtist.text = t?.let {
-            it.artist.takeIf { a -> a.isNotBlank() } ?: Library.label(it.folder)
+            it.artist.takeIf { a -> a.isNotBlank() } ?: Library.folderLabel(it.folder, null)
         } ?: ""
         if (s.cover !== lastCover) {
             lastCover = s.cover

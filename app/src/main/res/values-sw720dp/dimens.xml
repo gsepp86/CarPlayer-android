@@ -34,4 +34,13 @@
     <dimen name="ctl_gap">10dp</dimen>
     <dimen name="gear">48dp</dimen>
     <dimen name="handle_w">30dp</dimen>
+    <!-- finestra "Scegli cartella": alta e molto leggibile -->
+    <dimen name="folder_title_sp">40sp</dimen>
+    <dimen name="folder_name_sp">44sp</dimen>
+    <dimen name="folder_parent_sp">26sp</dimen>
+    <dimen name="folder_count_sp">29sp</dimen>
+    <dimen name="folder_row_min_h">112dp</dimen>
+    <dimen name="folder_pad">28dp</dimen>
+    <dimen name="folder_icon">56dp</dimen>
+    <dimen name="folder_btn_sp">28sp</dimen>
 </resources>

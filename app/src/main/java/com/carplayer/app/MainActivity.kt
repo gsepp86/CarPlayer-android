@@ -28,6 +28,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.style.RelativeSizeSpan
 import android.os.Build
@@ -52,6 +53,7 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.io.File
 import java.text.Normalizer
 import java.util.concurrent.Executors
 import kotlin.math.PI
@@ -72,6 +74,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private val reqExport = 501
     private val reqImport = 502
     private val reqPhone = 503
+    private val reqRoot = 504
+    /** dopo la scansione riapro la finestra delle cartelle (cambio cartella principale) */
+    private var reopenFolders = false
+    // sfondi delle celle della griglia dei brani, ricreati col colore del tema
+    private var cellOdd: GradientDrawable? = null
+    private var cellEven: GradientDrawable? = null
+    private var cellCur: GradientDrawable? = null
 
     private var svc: PlaybackService? = null
     private var library: List<Track> = emptyList()
@@ -234,7 +243,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
             if (resources.getBoolean(R.bool.show_date)) View.VISIBLE else View.GONE
 
         list.adapter = adapter
-        list.dividerHeight = (1 * dp).toInt().coerceAtLeast(1)
+        // le linee di confine le disegna ogni cella: niente divisori del ListView
+        list.divider = null
+        list.dividerHeight = 0
         list.setOnItemClickListener { _, _, pos, _ -> playFromList(pos) }
         // le righe non devono prendere il focus: il tocco deve arrivare alla lista
         list.setItemsCanFocus(false)
@@ -344,10 +355,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
             ColorStateList.valueOf(accent)
         tabFolder.setTextColor(if (viewFavs) gray else accent)
         tabFavs.setTextColor(heartRed)
-        // linea sottile tra le tracce, nel colore del tema
-        list.divider = ColorDrawable(
-            Color.argb(45, Color.red(accent), Color.green(accent), Color.blue(accent))
-        )
+        // griglia dei brani: ogni traccia è una cella con linee di confine nette
+        val line = Color.argb(165, Color.red(accent), Color.green(accent), Color.blue(accent))
+        val stroke = (1 * dp).toInt().coerceAtLeast(1)
+        cellOdd = cell(Color.argb(34, 255, 255, 255), line, stroke)
+        cellEven = cell(Color.argb(12, 255, 255, 255), line, stroke)
+        cellCur = cell((accent and 0x00FFFFFF) or 0x3A000000, line, stroke)
     }
 
     // ---------------------------------------------------------------- permessi e libreria
@@ -392,11 +405,42 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }.start()
     }
 
-    private fun onLibrary(l: List<Track>) {
-        library = l
+    /** Cartella principale scelta dall'utente (null = tutte le cartelle di musica). */
+    private fun rootPath(): String? = Prefs.str(this, "rootPath", null)
+
+    /** Rifà la scansione della musica; se richiesto riapre la finestra delle cartelle. */
+    private fun rescan(showFolders: Boolean) {
+        if (!hasPermission()) {
+            ensurePermission()
+            return
+        }
+        reopenFolders = showFolders
+        toast("Scansione della musica in corso…")
+        Thread {
+            val l = Library.scan(this)
+            runOnUiThread { onLibrary(l) }
+        }.start()
+    }
+
+    /** Selettore di sistema per cambiare la cartella principale (memoria interna o chiavetta). */
+    private fun pickRoot() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), reqRoot)
+        } catch (e: Exception) {
+            toast("Nessuna app per scegliere la cartella")
+        }
+    }
+
+    private fun onLibrary(all: List<Track>) {
+        // se è stata scelta una cartella principale, la libreria resta dentro quella
+        library = all.filter { Library.under(it.path, rootPath()) }
         if (folder == null || library.none { it.folder == folder }) folder = defaultFolder()
         refreshList()
         tryRestore()
+        if (reopenFolders) {
+            reopenFolders = false
+            chooseFolder()
+        }
     }
 
     private fun defaultFolder(): String? {
@@ -494,87 +538,155 @@ class MainActivity : Activity(), PlaybackService.Listener {
         refreshList()
     }
 
-    /** Scelta cartella: ogni voce ha numero, icona del disco, nome e numero di brani. */
+    /**
+     * Scelta cartella: finestra quasi a tutto schermo, con righe alte e caratteri
+     * grandi per l'uso in auto. Ogni voce mostra solo il nome della cartella (e
+     * quello della cartella padre quando è una sottocartella), senza numeri né
+     * percorsi. CAMBIA sceglie un'altra cartella principale e rifà la scansione,
+     * così compaiono subito le cartelle nuove.
+     */
     private fun chooseFolder() {
         val fs = Library.folders(library)
-        if (fs.isEmpty()) return
+        val root = rootPath()
+        // stesso nome su cartelle diverse: mostro anche il genitore per distinguerle
+        val dup = fs.map { File(it.first).name.lowercase() }.groupingBy { it }.eachCount()
+        val items = fs.map { (path, count) ->
+            val name = File(path).name
+            val nested = root != null && path.trimEnd('/') != root.trimEnd('/')
+            val parent = if (nested || (dup[name.lowercase()] ?: 0) > 1)
+                File(path).parentFile?.name else null
+            FolderEntry(path, count, name, parent)
+        }
+
         var dlg: AlertDialog? = null
+        val pad = (16 * dp).toInt()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+            setPadding(pad, (12 * dp).toInt(), pad, (12 * dp).toInt())
         }
-        fs.forEachIndexed { i, entry ->
-            val path = entry.first
-            val count = entry.second
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
-                setBackgroundResource(R.drawable.bg_row)
-            }
-            // numero assegnato dall'app, per riconoscere subito la cartella
-            val num = TextView(this).apply {
-                text = (i + 1).toString()
-                gravity = Gravity.CENTER
-                setTextColor(baseBg)
-                textSize = 22f
-                typeface = listFont
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(accent)
-                }
-            }
-            row.addView(num, LinearLayout.LayoutParams((36 * dp).toInt(), (36 * dp).toInt()))
 
-            val disc = ImageView(this).apply {
-                setImageResource(R.drawable.ic_disc)
-                imageTintList = ColorStateList.valueOf(accent)
-            }
-            val dl = LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt())
-            dl.marginStart = (14 * dp).toInt()
-            dl.marginEnd = (12 * dp).toInt()
-            row.addView(disc, dl)
+        box.addView(TextView(this).apply {
+            text = "Scegli cartella"
+            setTextColor(white)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_title_sp))
+            typeface = listFont
+        })
 
-            val name = TextView(this).apply {
-                text = Library.label(path)
-                setTextColor(white)
-                textSize = 24f
-                typeface = listFont
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }
-            row.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // cartella principale in uso + tasto per cambiarla
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (8 * dp).toInt(), 0, (10 * dp).toInt())
+        }
+        head.addView(TextView(this).apply {
+            text = "Principale: " + (root?.let { File(it).name } ?: "tutte le cartelle")
+            setTextColor(gray)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_parent_sp))
+            typeface = listFont
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(pillButton("CAMBIA") {
+            dlg?.dismiss()
+            pickRoot()
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginStart = (12 * dp).toInt() })
+        box.addView(head)
 
-            val cnt = TextView(this).apply {
-                text = "($count)"
-                setTextColor(gray)
-                textSize = 19f
-                typeface = listFont
-            }
-            row.addView(cnt)
-
-            row.setOnClickListener {
-                folder = path
-                Prefs.putStr(this, "folder", folder)
+        // elenco: una riga alta per cartella, separate da una linea netta
+        val lv = ListView(this).apply {
+            adapter = FolderAdapter(items)
+            divider = ColorDrawable(
+                Color.argb(110, Color.red(accent), Color.green(accent), Color.blue(accent))
+            )
+            dividerHeight = (1 * dp).toInt().coerceAtLeast(1)
+            setOnItemClickListener { _, _, pos, _ ->
+                val e = items.getOrNull(pos) ?: return@setOnItemClickListener
+                folder = e.path
+                Prefs.putStr(this@MainActivity, "folder", folder)
                 refreshList()
+                scrollToCurrent(true)
                 dlg?.dismiss()
             }
-            box.addView(row)
         }
-        val scroll = ScrollView(this).apply { addView(box) }
+        if (items.isEmpty()) {
+            box.addView(TextView(this).apply {
+                text = "Nessuna cartella di musica qui.\nScegli un'altra cartella principale."
+                gravity = Gravity.CENTER
+                setTextColor(gray)
+                setTextSize(
+                    TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_parent_sp)
+                )
+                typeface = listFont
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        } else {
+            box.addView(lv, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        }
+
+        // in fondo: torna a tutte le cartelle (se ne hai scelta una) e CHIUDI
+        val foot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (12 * dp).toInt(), 0, 0)
+        }
+        if (root != null) {
+            foot.addView(pillButton("TUTTE", 0x33FFFFFF, white) {
+                Prefs.putStr(this, "rootPath", null)
+                folder = null
+                dlg?.dismiss()
+                rescan(true)
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = (12 * dp).toInt() })
+        }
+        foot.addView(pillButton("CHIUDI") { dlg?.dismiss() }, LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        box.addView(foot)
+
         val d = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Scegli cartella")
-            .setView(scroll)
-            .setNegativeButton("Chiudi", null)
+            .setView(box)
             .create()
         dlg = d
         d.setOnShowListener {
+            // finestra quasi a tutto schermo: in auto si legge e si tocca meglio
             d.window?.setLayout(
-                (resources.displayMetrics.widthPixels * 0.68f).toInt(),
-                (resources.displayMetrics.heightPixels * 0.82f).toInt()
+                (resources.displayMetrics.widthPixels * 0.97f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.95f).toInt()
             )
         }
         d.show()
+    }
+
+    /** Tasto a pastiglia della finestra delle cartelle. */
+    private fun pillButton(
+        label: String,
+        fill: Int = accent,
+        labelColor: Int = baseBg,
+        tap: () -> Unit
+    ): TextView = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(labelColor)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_btn_sp))
+        typeface = listFont
+        setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
+        background = GradientDrawable().apply {
+            cornerRadius = 12 * dp
+            setColor(fill)
+        }
+        setOnClickListener { tap() }
+    }
+
+    /** Sfondo di una cella della griglia dei brani: riempimento tenue e bordo netto. */
+    private fun cell(fill: Int, line: Int, width: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(fill)
+        setStroke(width, line)
     }
 
     // ---------------------------------------------------------------- ricerca
@@ -609,7 +721,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     setTextColor(if (cur) accent else white)
                     typeface = listFont
                 }
-                val where = Library.label(t.folder)
+                val where = Library.folderLabel(t.folder, rootPath())
                 row.findViewById<TextView>(R.id.itArtist).apply {
                     text = if (t.artist.isBlank()) where else t.artist + "  ·  " + where
                     typeface = listFont
@@ -626,7 +738,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val n = norm(q)
             val list = if (n.isEmpty()) library else library.filter {
                 norm(it.title).contains(n) || norm(it.artist).contains(n) ||
-                    norm(Library.label(it.folder)).contains(n)
+                    norm(Library.folderLabel(it.folder, rootPath())).contains(n)
             }
             found = list.sortedBy { norm(it.title) }.take(400)
             emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
@@ -1256,6 +1368,18 @@ class MainActivity : Activity(), PlaybackService.Listener {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == reqRoot) {
+            // nuova cartella principale: salvo il percorso e rifaccio la scansione
+            val path = Library.treePath(uri)
+            if (path == null) {
+                toast("Cartella non supportata: scegli la memoria principale o la chiavetta USB")
+                return
+            }
+            Prefs.putStr(this, "rootPath", path)
+            folder = null
+            rescan(true)
+            return
+        }
         when (requestCode) {
             reqExport -> Thread {
                 val sb = StringBuilder("#EXTM3U\n# CarPlayer - playlist dei preferiti\n")
@@ -1479,6 +1603,40 @@ class MainActivity : Activity(), PlaybackService.Listener {
         return "%d:%02d".format(s / 60, s % 60)
     }
 
+    /** Una cartella della finestra di scelta: nome, genitore (se sottocartella) e brani. */
+    private data class FolderEntry(
+        val path: String,
+        val count: Int,
+        val name: String,
+        val parent: String?
+    )
+
+    private inner class FolderAdapter(private val items: List<FolderEntry>) : BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int): Any = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = convertView ?: layoutInflater.inflate(R.layout.item_folder, parent, false)
+            val e = items[position]
+            v.findViewById<ImageView>(R.id.foIcon).imageTintList = ColorStateList.valueOf(accent)
+            v.findViewById<TextView>(R.id.foName).apply {
+                text = e.name
+                typeface = listFont
+            }
+            v.findViewById<TextView>(R.id.foParent).apply {
+                text = e.parent.orEmpty()
+                typeface = listFont
+                visibility = if (e.parent.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
+            v.findViewById<TextView>(R.id.foCount).apply {
+                text = "(" + e.count + ")"
+                typeface = listFont
+            }
+            return v
+        }
+    }
+
     private inner class TrackAdapter : BaseAdapter() {
         override fun getCount() = shown.size
         override fun getItem(position: Int): Any = shown[position]
@@ -1495,19 +1653,21 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 paintFlags = if (cur) paintFlags or Paint.UNDERLINE_TEXT_FLAG
                 else paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
                 typeface = listFont
-                // selected = testo che scorre quando non entra nella riga
-                isSelected = true
+                // scorre solo il brano in esecuzione: la griglia resta ordinata
+                ellipsize = if (cur) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+                isSelected = cur
             }
             v.findViewById<TextView>(R.id.itArtist).apply {
                 text = t.artist
                 typeface = listFont
-                isSelected = true
+                ellipsize = if (cur) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+                isSelected = cur
             }
             v.findViewById<ImageView>(R.id.itFav).visibility =
                 if (t.path in favSet) View.VISIBLE else View.GONE
-            v.setBackgroundColor(
-                if (cur) (accent and 0x00FFFFFF) or 0x22000000 else 0
-            )
+            // ogni traccia è una cella della griglia, con il bordo nel colore del tema
+            v.background = if (cur) cellCur
+            else if (position % 2 == 0) cellEven else cellOdd
             return v
         }
     }

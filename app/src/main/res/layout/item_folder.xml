@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Riga della finestra "Scegli cartella": alta e con caratteri grandi, da usare in auto -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/folder_row_min_h"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/folder_pad"
+    android:paddingTop="10dp"
+    android:paddingEnd="@dimen/folder_pad"
+    android:paddingBottom="10dp">
+
+    <ImageView
+        android:id="@+id/foIcon"
+        android:layout_width="@dimen/folder_icon"
+        android:layout_height="@dimen/folder_icon"
+        android:src="@drawable/ic_disc" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- solo il nome della cartella -->
+        <TextView
+            android:id="@+id/foName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="marquee"
+            android:marqueeRepeatLimit="marquee_forever"
+            android:scrollHorizontally="true"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textSize="@dimen/folder_name_sp" />
+
+        <!-- nome della cartella padre, solo per le sottocartelle -->
+        <TextView
+            android:id="@+id/foParent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:textColor="@color/text_soft"
+            android:textSize="@dimen/folder_parent_sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/foCount"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:textColor="@color/text_soft"
+        android:textSize="@dimen/folder_count_sp" />
+</LinearLayout>

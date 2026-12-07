@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import java.io.File
 
@@ -71,11 +73,42 @@ object Library {
             .map { it.key to it.value.size }
             .sortedBy { it.first.lowercase() }
 
-    /** "Genitore/Nome" per riconoscere cartelle con lo stesso nome. */
-    fun label(folderPath: String): String {
+    /** Il brano sta sotto la cartella principale scelta (null = tutte le cartelle)? */
+    fun under(path: String, root: String?): Boolean {
+        if (root == null) return true
+        val r = root.trimEnd('/')
+        val p = path.replace("/sdcard/", "/storage/emulated/0/")
+        return p == r || p.startsWith("$r/")
+    }
+
+    /**
+     * Percorso di una cartella scelta con il selettore di sistema
+     * (`content://com.android.externalstorage.documents/tree/…`), se è una
+     * memoria locale o una chiavetta. Null se il provider non è quello dei file.
+     */
+    fun treePath(uri: Uri): String? {
+        if (uri.authority != "com.android.externalstorage.documents") return null
+        val id = try { DocumentsContract.getTreeDocumentId(uri) } catch (e: Exception) { null }
+            ?: return null
+        val volume = id.substringBefore(':')
+        val rel = id.substringAfter(':', "")
+        val base = if (volume.equals("primary", true))
+            Environment.getExternalStorageDirectory().absolutePath
+        else "/storage/$volume"
+        val path = if (rel.isBlank()) base else "$base/$rel"
+        return path.trimEnd('/').ifBlank { null }
+    }
+
+    /**
+     * Nome della cartella come va mostrato: solo il nome, preceduto dal nome del
+     * genitore quando è una sottocartella della cartella principale.
+     */
+    fun folderLabel(folderPath: String, root: String?): String {
         val f = File(folderPath)
         val parent = f.parentFile?.name
-        return if (parent.isNullOrEmpty()) f.name else "$parent/${f.name}"
+        if (root == null || parent.isNullOrEmpty()) return f.name
+        val top = folderPath.trimEnd('/') == root.trimEnd('/')
+        return if (top) f.name else "$parent/${f.name}"
     }
 }
 
