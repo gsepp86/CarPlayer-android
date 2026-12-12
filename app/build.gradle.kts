@@ -11,8 +11,8 @@ android {
         applicationId = "com.carplayer.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 29
-        versionName = "3.8"
+        versionCode = 30
+        versionName = "3.9"
     }
 
     signingConfigs {
@@ -50,4 +50,6 @@ dependencies {
     // ExoPlayer (Media3): decodifica e uscita audio su thread propri.
     // Sostituisce il vecchio motore PCM scritto a mano, che bloccava l'interfaccia.
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    // FileProvider per dare l'APK nuovo al programma di installazione di Android
+    implementation("androidx.core:core:1.13.1")
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cartelle che l'app può dare in lettura al programma di installazione di Android -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path
+        name="download"
+        path="Download/" />
+    <files-path
+        name="files"
+        path="." />
+</paths>

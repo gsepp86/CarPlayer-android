@@ -260,6 +260,46 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
+            android:text="AGGIORNAMENTO"
+            android:textColor="@color/accent"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/updateInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnUpdate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:paddingEnd="16dp"
+            android:text="⟳ Controlla aggiornamenti"
+            android:textColor="@color/gray"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="CarPlayer controlla l'ultima versione pubblicata, scarica l'APK e apre l'installazione di Android: non serve andare su GitHub. Serve la connessione. Al primo aggiornamento Android chiede di consentire l'installazione delle app da CarPlayer."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:letterSpacing="0.15"
             android:text="INFO"
             android:textColor="@color/accent"
             android:textSize="14sp"

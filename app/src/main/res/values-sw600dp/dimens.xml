@@ -43,4 +43,10 @@
     <dimen name="folder_pad">24dp</dimen>
     <dimen name="folder_icon">48dp</dimen>
     <dimen name="folder_btn_sp">24sp</dimen>
+    <!-- volume in alto a sinistra e lente di ricerca -->
+    <dimen name="vol_w">240dp</dimen>
+    <dimen name="vol_h">26dp</dimen>
+    <dimen name="vol_icon">20dp</dimen>
+    <dimen name="search_btn">46dp</dimen>
+    <dimen name="search_pad">10dp</dimen>
 </resources>

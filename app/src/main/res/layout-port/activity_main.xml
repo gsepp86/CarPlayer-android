@@ -164,7 +164,7 @@
             android:maxLines="1"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
-            android:text="Cartella"
+            android:text="ALBUM"
             android:textSize="16sp"
             android:textStyle="bold" />
 

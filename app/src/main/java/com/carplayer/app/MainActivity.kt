@@ -5,9 +5,12 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -99,6 +102,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private var lastCover: Bitmap? = null
     private var lastShownPath: String? = null
     private var bgColor = 0
+    // striscia del volume: non la riallineo mentre il dito la trascina
+    private var volTouchAt = 0L
+    // download dell'APK nuovo: a fine scaricamento si apre l'installazione
+    private var updateDownloadId = -1L
 
     private lateinit var root: View
     private lateinit var disc: DiscView
@@ -116,6 +123,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var btnShuffle: ImageButton
     private lateinit var btnRepeat: ImageButton
     private lateinit var seek: SeekPillBar
+    private lateinit var volume: SeekBar
+    private lateinit var btnSearch: ImageButton
     private lateinit var list: ListView
     private lateinit var eq: EqView
     private lateinit var strip: HorizontalScrollView
@@ -180,7 +189,26 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     tvPos.text = fmt(p)
                 }
             }
+            if (::volume.isInitialized) syncVolume()
             ui.postDelayed(this, 500)
+        }
+    }
+
+    /** A fine download dell'APK nuovo si apre il programma di installazione. */
+    private val downloadsDone = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            if (i?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id <= 0 || id != updateDownloadId) return
+            updateDownloadId = -1L
+            val f = Updater.downloadedFile(this@MainActivity)
+            if (f == null || !f.exists()) {
+                toast("Download non riuscito")
+                return
+            }
+            if (!Updater.install(this@MainActivity, f)) {
+                toast("Consenti l'installazione delle app da CarPlayer, poi riprova")
+            }
         }
     }
 
@@ -212,6 +240,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         btnShuffle = findViewById(R.id.btnShuffle)
         btnRepeat = findViewById(R.id.btnRepeat)
         seek = findViewById(R.id.seek)
+        volume = findViewById(R.id.volume)
+        btnSearch = findViewById(R.id.btnSearch)
         list = findViewById(R.id.list)
         eq = findViewById(R.id.eq)
         strip = findViewById(R.id.strip)
@@ -266,7 +296,14 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // impostazioni: tema con palette colori e uscita audio
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
         // lente: cerca un brano fra tutte le cartelle di musica
-        findViewById<View>(R.id.btnSearch).setOnClickListener { showSearch() }
+        btnSearch.setOnClickListener { showSearch() }
+        setupVolume()
+        val dlFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadsDone, dlFilter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(downloadsDone, dlFilter)
+        }
         // tocco sullo stato in alto: cambia al volo l'uscita audio
         tvStatus.setOnClickListener {
             val s = svc ?: return@setOnClickListener
@@ -327,6 +364,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     override fun onDestroy() {
         svc?.listener = null
         try { unbindService(conn) } catch (e: Exception) { }
+        try { unregisterReceiver(downloadsDone) } catch (e: Exception) { }
         thumbExec.shutdownNow()
         super.onDestroy()
     }
@@ -345,6 +383,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         tvBrand.setTextColor(accent)
         eq.setAccent(accent)
         disc.setAccent(accent)
+        volume.progressTintList = ColorStateList.valueOf(accent)
+        volume.thumbTintList = ColorStateList.valueOf(accent)
+        btnSearch.imageTintList = ColorStateList.valueOf(accent)
         btnPlay.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(accent)
@@ -361,6 +402,39 @@ class MainActivity : Activity(), PlaybackService.Listener {
         cellOdd = cell(Color.argb(34, 255, 255, 255), line, stroke)
         cellEven = cell(Color.argb(12, 255, 255, 255), line, stroke)
         cellCur = cell((accent and 0x00FFFFFF) or 0x3A000000, line, stroke)
+    }
+
+    // ---------------------------------------------------------------- volume
+
+    /** Striscia del volume in alto a sinistra: agisce sul canale multimediale. */
+    private fun setupVolume() {
+        val max = maxOf(1, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+        volume.max = max
+        volume.progress = am.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
+        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                volTouchAt = System.currentTimeMillis()
+                try {
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, p, 0)
+                } catch (e: Exception) { }
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) {
+                volTouchAt = System.currentTimeMillis()
+            }
+
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                volTouchAt = System.currentTimeMillis()
+            }
+        })
+    }
+
+    /** Tiene la striscia allineata col volume vero (tasti del volante o dell'autoradio). */
+    private fun syncVolume() {
+        if (volume.isPressed || System.currentTimeMillis() - volTouchAt < 1200) return
+        val v = am.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, volume.max)
+        if (volume.progress != v) volume.progress = v
     }
 
     // ---------------------------------------------------------------- permessi e libreria
@@ -488,8 +562,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         adapter.notifyDataSetChanged()
 
-        // due sole voci, compatte: ALBUM e il cuore dei preferiti
-        tabFolder.text = smallCaps("Album")
+        // due sole voci, compatte: ALBUM (in stampatello) e il cuore dei preferiti
+        tabFolder.text = "ALBUM"
         tabFavs.text = "♥"
         tabFolder.setTextColor(if (viewFavs) gray else accent)
         tabFavs.setTextColor(heartRed)
@@ -1006,6 +1080,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     ) {
                         // tocco fuori dal pannello della lista: la tendina si chiude
                         setListHidden(true)
+                        // se il tocco cade sul disco chiude solo la tendina:
+                        // la musica non si mette in pausa
+                        if (inside(disc, ev.x, ev.y)) return true
                     }
                 }
             }
@@ -1196,6 +1273,71 @@ class MainActivity : Activity(), PlaybackService.Listener {
         v.findViewById<TextView>(R.id.btnImport).setOnClickListener {
             dlg.dismiss()
             importFavorites()
+        }
+
+        // aggiornamento dall'interno dell'app: controllo, download e installazione
+        val updateInfo = v.findViewById<TextView>(R.id.updateInfo)
+        val btnUpdate = v.findViewById<TextView>(R.id.btnUpdate)
+        var updateNote = ""
+        var updateUrl: String? = null
+        var updateVer = ""
+        var downloading = false
+
+        fun paintUpdate() {
+            updateInfo.text = "Versione installata: " + Updater.installedVersion(this) +
+                if (updateNote.isBlank()) "" else "\n" + updateNote
+            btnUpdate.text = when {
+                downloading -> "Download in corso…"
+                updateUrl != null -> "⬇ Scarica e installa la versione " + updateVer
+                else -> "⟳ Controlla aggiornamenti"
+            }
+            btnUpdate.setTextColor(if (updateUrl != null) accent else gray)
+        }
+        paintUpdate()
+
+        btnUpdate.setOnClickListener {
+            if (downloading) return@setOnClickListener
+            val url = updateUrl
+            if (url != null) {
+                downloading = true
+                updateNote = "Download avviato: a fine scaricamento si apre l'installazione."
+                paintUpdate()
+                Thread {
+                    val id = try { Updater.download(this, url) } catch (e: Exception) { -1L }
+                    runOnUiThread {
+                        if (id > 0) {
+                            updateDownloadId = id
+                        } else {
+                            downloading = false
+                            updateNote = "Download non riuscito: controlla la connessione."
+                            paintUpdate()
+                        }
+                    }
+                }.start()
+                return@setOnClickListener
+            }
+            updateNote = "Controllo in corso…"
+            paintUpdate()
+            Thread {
+                val r = Updater.latest()
+                runOnUiThread {
+                    when {
+                        r == null ->
+                            updateNote = "Controllo non riuscito: controlla la connessione."
+                        !Updater.newer(r.version, Updater.installedVersion(this)) ->
+                            updateNote = "Hai già l'ultima versione."
+                        r.apkUrl == null ->
+                            updateNote = "La versione " + r.version +
+                                " esiste ma l'APK non è ancora allegato. Riprova più tardi."
+                        else -> {
+                            updateUrl = r.apkUrl
+                            updateVer = r.version
+                            updateNote = "Nuova versione " + r.version + " disponibile."
+                        }
+                    }
+                    paintUpdate()
+                }
+            }.start()
         }
         v.findViewById<TextView>(R.id.btnDonate).setOnClickListener {
             try {

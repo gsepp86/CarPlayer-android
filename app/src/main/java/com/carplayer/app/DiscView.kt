@@ -57,13 +57,10 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         strokeWidth = 1f
         color = 0xFF1E2025.toInt()
     }
-    // Linea esterna del disco: un po' più contrastata dell'originale,
-    // ma senza esagerare (ridotta rispetto alla v2.6).
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2.5f * density
-        color = 0xFF6B7280.toInt()
-    }
+    // Linea esterna del disco: non più netta, ma una fascia sfumata che si
+    // scioglie nello sfondo della schermata.
+    private val rimColor = 0xFF6B7280.toInt()
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG)
     // Linea intorno all'etichetta centrale: come era prima (più sottile e scura).
     private val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -284,14 +281,16 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val cy = height / 2f
         val r = min(width, height) / 2f - 2f * density
         if (r <= 0f) return
+        val bodyR = r - 1.5f * density
 
-        c.drawCircle(cx, cy, r, vinyl)
-        var g = r * 0.64f
-        while (g < r * 0.97f) {
+        c.drawCircle(cx, cy, bodyR, vinyl)
+        var g = bodyR * 0.64f
+        while (g < bodyR * 0.97f) {
             c.drawCircle(cx, cy, g, groove)
             g += 5f * density
         }
-        c.drawCircle(cx, cy, r, rim)
+        // bordo morbido: gradiente radiale che sfuma il colore del bordo nello sfondo
+        softEdge(c, cx, cy, bodyR, r)
 
         val rc = r * 0.58f
         c.drawCircle(cx, cy, rc, label)
@@ -304,6 +303,38 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         }
         c.drawCircle(cx, cy, rc, innerRim)
     }
+
+    /**
+     * Bordo sfumato del disco: invece di una linea netta, una fascia di gradiente
+     * larga pochi millimetri che parte trasparente, prende il colore del bordo sul
+     * filo del disco e si dissolve nello sfondo. Niente linea dura contro il fondo.
+     */
+    private fun softEdge(c: Canvas, cx: Float, cy: Float, rBody: Float, rOut: Float) {
+        if (rOut <= 0f) return
+        val k = (rBody / rOut).coerceIn(0.3f, 0.995f)
+        edge.shader = RadialGradient(
+            cx, cy, rOut,
+            intArrayOf(
+                Color.TRANSPARENT,
+                withAlpha(rimColor, 0x00),
+                withAlpha(rimColor, 0x1E),
+                withAlpha(rimColor, 0x7A),
+                withAlpha(rimColor, 0x00)
+            ),
+            floatArrayOf(
+                0f,
+                (k - 0.10f).coerceIn(0f, 0.99f),
+                (k - 0.03f).coerceIn(0f, 0.995f),
+                k,
+                1f
+            ),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, rOut, edge)
+        edge.shader = null
+    }
+
+    private fun withAlpha(c: Int, a: Int): Int = (c and 0x00FFFFFF) or (a shl 24)
 
     // ---------------------------------------------------------------- cassetta
 

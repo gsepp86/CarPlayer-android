@@ -223,7 +223,7 @@
                     android:maxLines="1"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:text="Album"
+                    android:text="ALBUM"
                     android:textSize="@dimen/tab_sp"
                     android:textStyle="bold" />
 
