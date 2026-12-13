@@ -85,10 +85,14 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!-- Comandi tirati leggermente verso la barra di avanzamento e staccati
+         dalla striscia dei brani, come in orizzontale -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
+        android:layout_marginTop="-6dp"
+        android:layout_marginBottom="10dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

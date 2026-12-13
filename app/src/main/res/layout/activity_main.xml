@@ -116,12 +116,14 @@
         </ScrollView>
 
         <!-- Comandi fuori dallo scroll: il play resta sempre visibile sopra la striscia.
-             Tirati leggermente verso l'alto, vicino alla barra di avanzamento. -->
+             Tirati verso l'alto, vicino alla barra di avanzamento: il margine sotto
+             li stacca dalla striscia dei brani (prima ci stavano attaccati). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="-16dp"
+            android:layout_marginBottom="14dp"
             android:background="@drawable/bg_controls"
             android:gravity="center"
             android:orientation="horizontal"
