@@ -9,8 +9,13 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- serve per riportare AudioManager in modalità normale e chiudere lo SCO Bluetooth -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <!-- barra del player sopra la schermata del telefono durante chiamate e vocali -->
+    <!-- barra del player sopra la schermata del telefono durante chiamate e vocali;
+         stesso permesso per il pannello VOCALI con «Riattiva vivavoce» -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- VOCALI: vedere il telefono collegato e gestire solo il profilo vivavoce (HFP) -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <!-- numero dell'autoradio: serve solo a nasconderlo se coincide con la chiamata -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- aggiornamento dall'interno dell'app: leggo l'ultima versione e scarico l'APK -->

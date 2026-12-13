@@ -127,6 +127,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var seek: SeekPillBar
     private lateinit var volume: SeekBar
     private lateinit var btnSearch: ImageButton
+    private lateinit var btnVocali: Button
+    private lateinit var vocali: VocaliManager
     private lateinit var list: ListView
     private lateinit var eq: EqView
     private lateinit var strip: HorizontalScrollView
@@ -244,6 +246,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         seek = findViewById(R.id.seek)
         volume = findViewById(R.id.volume)
         btnSearch = findViewById(R.id.btnSearch)
+        btnVocali = findViewById(R.id.btnVocali)
         list = findViewById(R.id.list)
         eq = findViewById(R.id.eq)
         strip = findViewById(R.id.strip)
@@ -299,6 +302,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
         // lente: cerca un brano fra tutte le cartelle di musica
         btnSearch.setOnClickListener { showSearch() }
+        // VOCALI: scollega solo il vivavoce (HFP) per usare il microfono del
+        // telefono; pannello in alto e ripristino automatico in Vocali.kt
+        btnVocali.typeface = Fonts.legible(this)
+        vocali = VocaliManager(this) { active, busy -> updateVocaliButton(active, busy) }
+        btnVocali.setOnClickListener { vocali.toggle() }
+        vocali.start()
         setupVolume()
         val dlFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -352,6 +361,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         super.onStart()
         ui.post(ticker)
         svc?.setUiVisible(true)
+        if (::vocali.isInitialized) vocali.refresh()
         if (library.isNotEmpty()) loadLibrary() // aggiorna se hai aggiunto brani
         if (hasPermission()) ui.postDelayed({ maybeOfferOverlay() }, 1800)
     }
@@ -364,6 +374,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
     }
 
     override fun onDestroy() {
+        // chiusura vera dell'app: riattiva il vivavoce se i vocali erano attivi
+        if (isFinishing && ::vocali.isInitialized) vocali.onAppClosing()
         svc?.listener = null
         try { unbindService(conn) } catch (e: Exception) { }
         try { unregisterReceiver(downloadsDone) } catch (e: Exception) { }
@@ -388,6 +400,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         volume.progressTintList = ColorStateList.valueOf(accent)
         volume.thumbTintList = ColorStateList.valueOf(accent)
         btnSearch.imageTintList = ColorStateList.valueOf(accent)
+        if (::btnVocali.isInitialized && ::vocali.isInitialized)
+            updateVocaliButton(vocali.isActive(), false)
         // pastiglia della lente con bordo nel colore del tema: si vede subito
         btnSearch.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -413,6 +427,24 @@ class MainActivity : Activity(), PlaybackService.Listener {
         cellOdd = cell(Color.argb(52, 255, 255, 255), line, stroke)
         cellEven = cell(Color.argb(30, 255, 255, 255), line, stroke)
         cellCur = cell((accent and 0x00FFFFFF) or 0x55000000, line, stroke)
+    }
+
+    /** Tasto VOCALI: pastiglia scura col bordo del tema, pieno quando attivo. */
+    private fun updateVocaliButton(active: Boolean, busy: Boolean) {
+        if (!::btnVocali.isInitialized) return
+        btnVocali.text = when {
+            busy -> "VOCALI…"
+            active -> "VOCALI ✓"
+            else -> "VOCALI"
+        }
+        btnVocali.isEnabled = !busy
+        btnVocali.setTextColor(if (active) baseBg else white)
+        btnVocali.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28 * dp
+            setColor(if (active) accent else Color.parseColor("#242E3C"))
+            setStroke((2 * dp).toInt().coerceAtLeast(2), if (active) white else accent)
+        }
     }
 
     // ---------------------------------------------------------------- volume
@@ -471,6 +503,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (::vocali.isInitialized && vocali.onPermissionResult(code, res)) return
         if (code == reqPhone) {
             readSelfNumber()
             return
