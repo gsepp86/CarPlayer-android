@@ -22,10 +22,13 @@
             android:layout_height="match_parent" />
     </FrameLayout>
 
+    <!-- Titolo (e con lui artista, avanzamento e comandi) leggermente più in alto,
+         così la zona centrale sembra meno affollata, come in orizzontale -->
     <TextView
         android:id="@+id/tvTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="-8dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="2"
@@ -91,8 +94,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="-6dp"
-        android:layout_marginBottom="10dp"
+        android:layout_marginTop="-10dp"
+        android:layout_marginBottom="14dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
