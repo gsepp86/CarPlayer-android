@@ -54,8 +54,10 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import java.io.File
 import java.text.Normalizer
@@ -127,8 +129,16 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var seek: SeekPillBar
     private lateinit var volume: SeekBar
     private lateinit var btnSearch: ImageButton
-    private lateinit var btnVocali: Button
-    private lateinit var vocali: VocaliManager
+    private lateinit var telefonoBt: TelefonoBluetoothManager
+    /** Ridipinge la sezione Telefono Bluetooth se le impostazioni sono aperte. */
+    private var settingsRepaint: (() -> Unit)? = null
+    // avviso fine brano cercato: pannello non bloccante in basso
+    private var searchPanel: LinearLayout? = null
+    private var searchPanelTitle: TextView? = null
+    private var searchPanelReturn: Button? = null
+    private var searchPanelContinue: Button? = null
+    private var searchPanelKey = ""
+    private var lastContextToken = 0
     private lateinit var list: ListView
     private lateinit var eq: EqView
     private lateinit var strip: HorizontalScrollView
@@ -194,6 +204,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 }
             }
             if (::volume.isInitialized) syncVolume()
+            updateSearchPanel()
             ui.postDelayed(this, 500)
         }
     }
@@ -246,7 +257,6 @@ class MainActivity : Activity(), PlaybackService.Listener {
         seek = findViewById(R.id.seek)
         volume = findViewById(R.id.volume)
         btnSearch = findViewById(R.id.btnSearch)
-        btnVocali = findViewById(R.id.btnVocali)
         list = findViewById(R.id.list)
         eq = findViewById(R.id.eq)
         strip = findViewById(R.id.strip)
@@ -302,12 +312,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
         // lente: cerca un brano fra tutte le cartelle di musica
         btnSearch.setOnClickListener { showSearch() }
-        // VOCALI: scollega solo il vivavoce (HFP) per usare il microfono del
-        // telefono; pannello in alto e ripristino automatico in Vocali.kt
-        btnVocali.typeface = Fonts.legible(this)
-        vocali = VocaliManager(this) { active, busy -> updateVocaliButton(active, busy) }
-        btnVocali.setOnClickListener { vocali.toggle() }
-        vocali.start()
+        // Telefono Bluetooth: interruttore discreto nelle impostazioni per
+        // disattivare le chiamate (HFP) lasciando la musica Bluetooth.
+        // Niente tasto in schermata, niente pannello, niente timer.
+        telefonoBt = TelefonoBluetoothManager(this) { settingsRepaint?.invoke() }
+        telefonoBt.start()
+        createSearchPanel()
         setupVolume()
         val dlFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) {
@@ -361,7 +371,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         super.onStart()
         ui.post(ticker)
         svc?.setUiVisible(true)
-        if (::vocali.isInitialized) vocali.refresh()
+        if (::telefonoBt.isInitialized) telefonoBt.refresh()
         if (library.isNotEmpty()) loadLibrary() // aggiorna se hai aggiunto brani
         if (hasPermission()) ui.postDelayed({ maybeOfferOverlay() }, 1800)
     }
@@ -374,8 +384,11 @@ class MainActivity : Activity(), PlaybackService.Listener {
     }
 
     override fun onDestroy() {
-        // chiusura vera dell'app: riattiva il vivavoce se i vocali erano attivi
-        if (isFinishing && ::vocali.isInitialized) vocali.onAppClosing()
+        // L'impostazione Telefono Bluetooth è persistente: alla chiusura non
+        // si riattiva niente, si smettono solo ascolti e verifiche.
+        if (::telefonoBt.isInitialized) telefonoBt.close()
+        searchPanel?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        searchPanel = null
         svc?.listener = null
         try { unbindService(conn) } catch (e: Exception) { }
         try { unregisterReceiver(downloadsDone) } catch (e: Exception) { }
@@ -400,8 +413,6 @@ class MainActivity : Activity(), PlaybackService.Listener {
         volume.progressTintList = ColorStateList.valueOf(accent)
         volume.thumbTintList = ColorStateList.valueOf(accent)
         btnSearch.imageTintList = ColorStateList.valueOf(accent)
-        if (::btnVocali.isInitialized && ::vocali.isInitialized)
-            updateVocaliButton(vocali.isActive(), false)
         // pastiglia della lente con bordo nel colore del tema: si vede subito
         btnSearch.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -427,24 +438,6 @@ class MainActivity : Activity(), PlaybackService.Listener {
         cellOdd = cell(Color.argb(52, 255, 255, 255), line, stroke)
         cellEven = cell(Color.argb(30, 255, 255, 255), line, stroke)
         cellCur = cell((accent and 0x00FFFFFF) or 0x55000000, line, stroke)
-    }
-
-    /** Tasto VOCALI: pastiglia scura col bordo del tema, pieno quando attivo. */
-    private fun updateVocaliButton(active: Boolean, busy: Boolean) {
-        if (!::btnVocali.isInitialized) return
-        btnVocali.text = when {
-            busy -> "VOCALI…"
-            active -> "VOCALI ✓"
-            else -> "VOCALI"
-        }
-        btnVocali.isEnabled = !busy
-        btnVocali.setTextColor(if (active) baseBg else white)
-        btnVocali.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = 28 * dp
-            setColor(if (active) accent else Color.parseColor("#242E3C"))
-            setStroke((2 * dp).toInt().coerceAtLeast(2), if (active) white else accent)
-        }
     }
 
     // ---------------------------------------------------------------- volume
@@ -503,7 +496,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
-        if (::vocali.isInitialized && vocali.onPermissionResult(code, res)) return
+        if (::telefonoBt.isInitialized && telefonoBt.onPermissionResult(code, res)) return
         if (code == reqPhone) {
             readSelfNumber()
             return
@@ -589,7 +582,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         if (idx !in queue.indices) return
         val pos = if (t != null) Prefs.int(this, "lastPos", 0) else 0
-        s.setQueue(queue, idx, true, pos)
+        val ctxFolder = queue.firstOrNull()?.folder ?: folder
+        s.setQueue(queue, idx, true, pos, folderContext(ctxFolder))
     }
 
     // ---------------------------------------------------------------- lista
@@ -646,7 +640,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             // brano già in coda: se è quello corrente riprende, altrimenti parte subito
             s.playAt(qi)
         } else {
-            s.setQueue(shown, pos, true)
+            s.setQueue(shown, pos, true, 0, shownContext())
         }
     }
 
@@ -812,8 +806,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     /**
      * Lente in alto: cerca un brano in tutte le cartelle di musica, per titolo,
-     * autore o nome della cartella. Il risultato scelto parte subito, con la coda
-     * della sua cartella (così "successivo" continua in modo naturale).
+     * autore o nome della cartella. Il risultato scelto parte subito, ma senza
+     * stravolgere l'ascolto in corso: vedi [playSearchResult].
      */
     private fun showSearch() {
         if (library.isEmpty()) {
@@ -946,22 +940,182 @@ class MainActivity : Activity(), PlaybackService.Listener {
         filter("")
     }
 
-    /** Fa partire subito il brano trovato, con la coda della cartella a cui appartiene. */
+    /** Contesto di una cartella, col nome come va mostrato all'utente. */
+    private fun folderContext(folderPath: String?): PlaybackService.QueueContext {
+        val name = folderPath?.let { Library.folderLabel(it, rootPath()) }
+            ?.takeIf { it.isNotBlank() } ?: "cartella"
+        return PlaybackService.QueueContext(name, folderPath, false)
+    }
+
+    /** Contesto della lista mostrata ora: Preferiti oppure cartella corrente. */
+    private fun shownContext(): PlaybackService.QueueContext =
+        if (viewFavs) PlaybackService.QueueContext("Preferiti", null, true)
+        else folderContext(folder)
+
+    /** Riallinea vista e preferenze su un contesto (cartella o Preferiti). */
+    private fun syncViewToContext(ctx: PlaybackService.QueueContext) {
+        if (ctx.isFavs) {
+            viewFavs = true
+            Prefs.putStr(this, "view", "favs")
+        } else {
+            viewFavs = false
+            if (ctx.folder != null) {
+                folder = ctx.folder
+                Prefs.putStr(this, "folder", folder)
+            }
+            Prefs.putStr(this, "view", "folder")
+        }
+        refreshList()
+        scrollToCurrent(true)
+    }
+
+    /**
+     * Fa partire subito il brano trovato senza stravolgere l'ascolto in corso.
+     * Prima la coda e la cartella mostrate diventavano quelle del brano
+     * cercato e l'ascolto precedente (es. Preferiti) si perdeva: ora il
+     * servizio salva il contesto precedente e a fine brano ci torna, salvo
+     * scelta «Continua in…» dall'avviso. Vista e cartella mostrate cambiano
+     * solo se non c'era un contesto precedente.
+     */
     private fun playSearchResult(t: Track?) {
         val track = t ?: return
         val s = svc ?: return
-        if (folder != track.folder || viewFavs) {
-            folder = track.folder
-            viewFavs = false
-            Prefs.putStr(this, "folder", folder)
-            Prefs.putStr(this, "view", "folder")
-        }
         val q = library.filter { it.folder == track.folder }
-        val i = q.indexOfFirst { it.path == track.path }
-        if (i >= 0) s.setQueue(q, i, true) else s.setQueue(listOf(track), 0, true)
-        refreshList()
-        scrollToCurrent(true)
+        val result = s.playSearched(track, q, folderContext(track.folder))
+        if (result == PlaybackService.SearchedResult.NEW_CONTEXT) {
+            syncViewToContext(folderContext(track.folder))
+        } else {
+            // La lista resta quella del contesto in ascolto; si aggiorna solo
+            // l'evidenziazione del brano corrente.
+            adapter.notifyDataSetChanged()
+            scrollToCurrent(true)
+        }
+        updateSearchPanel()
         toast(track.title)
+    }
+
+    // ------------------------------------------------- avviso fine brano cercato
+
+    /**
+     * Pannello non bloccante in basso, sopra l'interfaccia ma senza spostarla:
+     * compare negli ultimi ~20 secondi del brano cercato (subito, se il brano
+     * è corto) e offre due scelte grandi. «Torno a…» è la predefinita
+     * (evidenziata) e vale anche senza toccare niente: a fine brano si torna
+     * al contesto precedente. Si aggiorna dal tick di progresso già esistente
+     * (500 ms, controlli leggeri), niente polling aggiuntivo.
+     */
+    private fun createSearchPanel() {
+        val title = TextView(this).apply {
+            setTextColor(white)
+            textSize = 18f
+            typeface = Fonts.legible(this@MainActivity)
+            gravity = Gravity.CENTER
+        }
+        fun choiceButton(filled: Boolean, tap: () -> Unit) = Button(this).apply {
+            isAllCaps = false
+            textSize = 18f
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            typeface = Fonts.legible(this@MainActivity)
+            minHeight = (64 * dp).toInt()
+            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+            setTextColor(if (filled) baseBg else white)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16 * dp
+                setColor(if (filled) accent else Color.parseColor("#242E3C"))
+                setStroke((2 * dp).toInt().coerceAtLeast(2), if (filled) white else accent)
+            }
+            setOnClickListener { tap() }
+        }
+        val btnReturn = choiceButton(true) {
+            val r = svc?.searchReturn
+            if (r != null) {
+                svc?.chooseSearchReturn()
+                toast("A fine brano torni a " + r.context.name)
+            }
+            updateSearchPanel()
+        }
+        val btnContinue = choiceButton(false) {
+            val ctx = svc?.chooseSearchContinue()
+            if (ctx != null) {
+                syncViewToContext(ctx)
+                toast("Continui in " + ctx.name)
+            }
+            updateSearchPanel()
+        }
+        val buttons = LinearLayout(this).apply {
+            orientation = if (resources.displayMetrics.widthPixels < 600 * dp)
+                LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            val gap = (10 * dp).toInt()
+            addView(btnReturn, LinearLayout.LayoutParams(
+                if (orientation == LinearLayout.HORIZONTAL) 0 else ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                if (orientation == LinearLayout.HORIZONTAL) 1f else 0f
+            ).apply { if (orientation == LinearLayout.HORIZONTAL) marginEnd = gap else bottomMargin = gap })
+            addView(btnContinue, LinearLayout.LayoutParams(
+                if (orientation == LinearLayout.HORIZONTAL) 0 else ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                if (orientation == LinearLayout.HORIZONTAL) 1f else 0f
+            ))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20 * dp
+                setColor(0xF2121A26.toInt())
+                setStroke((2 * dp).toInt().coerceAtLeast(2), accent)
+            }
+            setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
+            addView(title)
+            addView(buttons, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (10 * dp).toInt() })
+        }
+        searchPanel = panel
+        searchPanelTitle = title
+        searchPanelReturn = btnReturn
+        searchPanelContinue = btnContinue
+        val decor = window.decorView as? ViewGroup ?: return
+        val screenW = resources.displayMetrics.widthPixels
+        val width = minOf(screenW - (24 * dp).toInt(), (920 * dp).toInt())
+        decor.addView(panel, FrameLayout.LayoutParams(
+            width, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = (14 * dp).toInt() })
+    }
+
+    /** Mostra/nasconde l'avviso secondo contesto, scelta già fatta e tempo rimasto. */
+    private fun updateSearchPanel() {
+        val panel = searchPanel ?: return
+        val s = svc
+        val r = s?.searchReturn
+        val dur = s?.durationMs ?: 0
+        val remaining = dur - (s?.positionMs ?: 0)
+        // Brano corto (≤45 s): avviso subito. Ripeti-brano: il brano si
+        // ripete, l'avviso torna quando repeat non è più «brano singolo».
+        val threshold = if (dur in 1..45_000) dur else 20_000
+        if (s == null || r == null || r.choiceReturn ||
+            s.current?.path != r.searchedPath || s.repeat == 2 ||
+            dur <= 0 || remaining !in 0..threshold
+        ) {
+            if (panel.visibility != View.GONE) panel.visibility = View.GONE
+            searchPanelKey = ""
+            return
+        }
+        val secs = (remaining / 1000).coerceAtLeast(0)
+        val key = r.searchedPath + "|" + r.context.name + "|" + r.searchedName + "|" + secs
+        if (key != searchPanelKey) {
+            searchPanelKey = key
+            searchPanelTitle?.text =
+                "Brano cercato: finisce tra " + secs + " s. A fine brano dove vado?"
+            searchPanelReturn?.text = "Torno a " + r.context.name
+            searchPanelContinue?.text = "Continua in " + r.searchedName
+        }
+        if (panel.visibility != View.VISIBLE) panel.visibility = View.VISIBLE
     }
 
     /** Minuscole e senza accenti: «perche» trova anche «Perché». */
@@ -1057,6 +1211,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     private fun render() {
         val s = svc ?: return
+        // Ritorno automatico dal brano cercato (o tocco su un altro brano
+        // della sua coda): la vista segue il contesto ora in riproduzione.
+        if (s.contextToken != lastContextToken) {
+            lastContextToken = s.contextToken
+            s.queueContext?.let { syncViewToContext(it) }
+        }
+        updateSearchPanel()
         val t = s.current
 
         // titolo grande, su due righe; il corpo si riduce solo se il titolo è molto lungo
@@ -1155,6 +1316,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
      * dal bordo destro (o tocco sulla linguetta) per riportarla.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val panel = searchPanel
+        if (panel != null && panel.visibility == View.VISIBLE &&
+            inside(panel, ev.x, ev.y)
+        ) return super.dispatchTouchEvent(ev)
         if (rightCol != null && centerCol != null) {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -1294,6 +1459,40 @@ class MainActivity : Activity(), PlaybackService.Listener {
         paintAnims()
         paintOutputs()
         paintDiag()
+
+        // Telefono Bluetooth: interruttore persistente, applicato subito
+        // (non aspetta «Salva», come la schermata chiamata). Stato reale e
+        // diagnostica si ridipingono a ogni cambiamento, anche a verifica
+        // finita o al collegamento del telefono.
+        val hfpSwitch = v.findViewById<Switch>(R.id.switchHfpOff)
+        val hfpStatus = v.findViewById<TextView>(R.id.hfpStatus)
+        val hfpDiag = v.findViewById<TextView>(R.id.hfpDiag)
+        hfpSwitch.typeface = listFont
+        if (Build.VERSION.SDK_INT >= 23) {
+            hfpSwitch.thumbTintList = ColorStateList.valueOf(accent)
+            hfpSwitch.trackTintList = ColorStateList.valueOf(
+                (accent and 0x00FFFFFF) or 0x66000000
+            )
+        }
+        var paintingHfp = false
+        fun paintHfp() {
+            paintingHfp = true
+            hfpSwitch.isChecked = telefonoBt.enabled
+            hfpSwitch.isEnabled = !telefonoBt.busy
+            paintingHfp = false
+            hfpStatus.text = telefonoBt.statusText()
+            val diagText = telefonoBt.diagnosticText()
+            hfpDiag.text = diagText.orEmpty()
+            hfpDiag.visibility = if (diagText.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        hfpSwitch.setOnCheckedChangeListener { _, want ->
+            if (!paintingHfp) telefonoBt.setEnabled(want)
+            paintHfp()
+        }
+        settingsRepaint = { paintHfp() }
+        dlg.setOnDismissListener { settingsRepaint = null }
+        telefonoBt.refresh()
+        paintHfp()
         // controllo del brano in corso: dice se il file si apre e se esiste il decoder
         Thread {
             val t = svc?.current ?: return@Thread

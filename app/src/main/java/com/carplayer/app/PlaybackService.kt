@@ -23,6 +23,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.KeyEvent
+import java.io.File
 import java.util.concurrent.Executors
 
 /**
@@ -55,6 +56,45 @@ class PlaybackService : Service() {
     var shuffle = false
         private set
     var repeat = 0 // 0 = no, 1 = tutta la coda, 2 = brano singolo
+        private set
+
+    /** Contesto della coda in riproduzione: cartella oppure Preferiti. */
+    data class QueueContext(val name: String, val folder: String?, val isFavs: Boolean)
+
+    var queueContext: QueueContext? = null
+        private set
+
+    /**
+     * Brano cercato in riproduzione con ritorno pendente: contesto precedente
+     * salvato (coda, indice, posizione, shuffle/repeat, cronologia) a cui si
+     * torna a fine brano se l'utente non sceglie di continuare nella cartella
+     * del brano cercato. [choiceReturn] true = scelta esplicita «Torno a…»
+     * (stesso esito della scelta predefinita, pannello già chiuso).
+     */
+    class SearchReturn(
+        val queue: List<Track>,
+        val index: Int,
+        val positionMs: Int,
+        val shuffle: Boolean,
+        val repeat: Int,
+        val history: List<Int>,
+        val context: QueueContext,
+        var searchedPath: String,
+        var searchedFolder: String,
+        var searchedName: String,
+        var choiceReturn: Boolean = false
+    )
+
+    var searchReturn: SearchReturn? = null
+        private set
+
+    /**
+     * Incrementato quando il contesto cambia da solo (ritorno dal brano
+     * cercato, o tocco su un altro brano della coda cercata): la schermata
+     * riallinea cartella/Preferiti mostrati. Non cambia per le scelte
+     * esplicite nella lista, dove la schermata sa già cosa mostra.
+     */
+    var contextToken = 0
         private set
 
     /** Ultimo errore del motore, mostrato nelle impostazioni per capire cosa non va. */
@@ -220,11 +260,147 @@ class PlaybackService : Service() {
 
     // ---------------------------------------------------------------- comandi
 
-    fun setQueue(list: List<Track>, start: Int, play: Boolean, posMs: Int = 0) {
+    fun setQueue(
+        list: List<Track>,
+        start: Int,
+        play: Boolean,
+        posMs: Int = 0,
+        context: QueueContext? = null
+    ) {
+        // Nuova coda esplicita (lista, ripristino): niente ritorno pendente.
+        searchReturn = null
+        queueContext = context
         queue = list
         history.clear()
         errors = 0
         loadTrack(start, play, posMs)
+    }
+
+    /** Esito di [playSearched], per riallineare la schermata. */
+    enum class SearchedResult { SAME_CONTEXT, RETURN_PENDING, NEW_CONTEXT }
+
+    /**
+     * Fa partire subito un brano dai risultati di ricerca senza stravolgere
+     * l'ascolto in corso: se il brano è già nella coda corrente (stessa
+     * cartella o Preferiti) parte lì, senza avviso; se non c'è un contesto
+     * precedente la sua cartella diventa il contesto, senza avviso;
+     * altrimenti salva il contesto precedente e a fine brano ci torna
+     * (posizione del brano interrotto inclusa), salvo scelta «Continua in…».
+     * Ricerche in catena: finché il ritorno è pendente si conserva il
+     * contesto di ritorno originale e cambia solo il brano cercato.
+     */
+    fun playSearched(track: Track, folderQueue: List<Track>, folderContext: QueueContext): SearchedResult {
+        val pending = searchReturn
+        if (pending != null) {
+            // Catena: stesso ritorno originale, nuovo brano cercato.
+            val q = if (folderQueue.isNotEmpty()) folderQueue else listOf(track)
+            val i = q.indexOfFirst { it.path == track.path }.coerceAtLeast(0)
+            pending.searchedPath = track.path
+            pending.searchedFolder = track.folder
+            pending.searchedName = folderContext.name
+            pending.choiceReturn = false
+            queue = q
+            queueContext = folderContext
+            history.clear()
+            errors = 0
+            loadTrack(i, true)
+            return SearchedResult.RETURN_PENDING
+        }
+        val cur = current
+        if (cur == null || queue.isEmpty()) {
+            val q = if (folderQueue.isNotEmpty()) folderQueue else listOf(track)
+            val i = q.indexOfFirst { it.path == track.path }.coerceAtLeast(0)
+            setQueue(q, i, true, 0, folderContext)
+            return SearchedResult.NEW_CONTEXT
+        }
+        val inQueue = queue.indexOfFirst { it.path == track.path }
+        if (inQueue >= 0) {
+            // Stessa cartella corrente (o già nei Preferiti in ascolto):
+            // riproduzione normale nella coda attuale, nessun avviso.
+            if (inQueue == index) play() else {
+                if (index >= 0) {
+                    history.add(index)
+                    if (history.size > 200) history.removeAt(0)
+                }
+                loadTrack(inQueue, true)
+            }
+            return SearchedResult.SAME_CONTEXT
+        }
+        val prevContext = queueContext ?: QueueContext(
+            File(cur.folder).name.ifBlank { "cartella precedente" }, cur.folder, false
+        )
+        searchReturn = SearchReturn(
+            queue = queue,
+            index = index,
+            positionMs = positionMs,
+            shuffle = shuffle,
+            repeat = repeat,
+            history = ArrayList(history),
+            context = prevContext,
+            searchedPath = track.path,
+            searchedFolder = track.folder,
+            searchedName = folderContext.name
+        )
+        val q = if (folderQueue.isNotEmpty()) folderQueue else listOf(track)
+        val i = q.indexOfFirst { it.path == track.path }.coerceAtLeast(0)
+        queue = q
+        queueContext = folderContext
+        history.clear()
+        errors = 0
+        loadTrack(i, true)
+        return SearchedResult.RETURN_PENDING
+    }
+
+    /** Scelta dall'avviso: a fine brano si torna al contesto precedente. */
+    fun chooseSearchReturn() {
+        searchReturn?.choiceReturn = true
+        pushState()
+    }
+
+    /**
+     * Scelta dall'avviso: si continua nella cartella del brano cercato.
+     * Il ritorno pendente si chiude subito: da qui in poi coda, successivo
+     * e fine brano sono quelli normali della nuova cartella.
+     */
+    fun chooseSearchContinue(): QueueContext? {
+        if (searchReturn == null) return null
+        searchReturn = null
+        pushState()
+        return queueContext
+    }
+
+    /**
+     * Torna al contesto salvato prima della ricerca: riprende il brano
+     * interrotto dalla posizione salvata; se era praticamente finito passa
+     * al successivo di quel contesto (shuffle/repeat salvati rispettati).
+     */
+    private fun returnFromSearch() {
+        val r = searchReturn ?: return
+        searchReturn = null
+        queue = r.queue
+        queueContext = r.context
+        shuffle = r.shuffle
+        repeat = r.repeat
+        Prefs.putBool(this, "shuffle", shuffle)
+        Prefs.putInt(this, "repeat", repeat)
+        history.clear()
+        history.addAll(r.history)
+        errors = 0
+        contextToken++
+        val interrupted = r.queue.getOrNull(r.index)
+        val dur = interrupted?.durationMs?.toInt() ?: 0
+        if (interrupted != null && dur > 0 && r.positionMs >= dur - 1500) {
+            index = r.index
+            val nx = nextIndex(true)
+            if (nx >= 0) {
+                history.add(r.index)
+                loadTrack(nx, true)
+            } else {
+                loadTrack(r.index, false, 0)
+            }
+        } else {
+            loadTrack(r.index.coerceIn(0, (r.queue.size - 1).coerceAtLeast(0)), true, r.positionMs)
+        }
     }
 
     fun play() {
@@ -259,6 +435,13 @@ class PlaybackService : Service() {
 
     fun next() {
         if (queue.isEmpty()) return
+        // Successivo manuale durante un brano cercato: vale la scelta
+        // predefinita (ritorno al contesto precedente), salvo «Continua in…»
+        // già scelto dall'avviso, che chiude il ritorno pendente.
+        if (searchReturn != null) {
+            returnFromSearch()
+            return
+        }
         val nx = nextIndex(false)
         if (nx >= 0) {
             history.add(index)
@@ -276,6 +459,13 @@ class PlaybackService : Service() {
         if (i == index) {
             if (!playing || engine?.isPlaying != true) play()
             return
+        }
+        // Tocco esplicito su un altro brano della coda (miniature): è una
+        // scelta di restare in questa cartella, il ritorno pendente si chiude
+        // e la schermata riallinea la vista su questa cartella.
+        if (searchReturn != null) {
+            searchReturn = null
+            contextToken++
         }
         if (index >= 0) {
             history.add(index)
@@ -297,6 +487,12 @@ class PlaybackService : Service() {
     fun prev() {
         if (queue.isEmpty()) return
         if (prepared && positionMs > 3000) { seekTo(0); return }
+        // Precedente a inizio brano cercato: torna al contesto precedente,
+        // coerente con la scelta predefinita (oltre i 3 s riavvia il brano).
+        if (searchReturn != null) {
+            returnFromSearch()
+            return
+        }
         val p = when {
             shuffle && history.isNotEmpty() -> history.removeAt(history.lastIndex)
             index > 0 -> index - 1
@@ -525,10 +721,18 @@ class PlaybackService : Service() {
 
     private fun onCompleted() {
         if (repeat == 2) {
+            // Ripeti-brano: il brano cercato si ripete e il ritorno resta
+            // pendente finché l'utente non cambia repeat o brano.
             engine?.seekTo(0)
             engine?.start()
             playing = true
             pushState()
+            return
+        }
+        // Fine del brano cercato senza scelta «Continua in…»: ritorno
+        // automatico al contesto precedente.
+        if (searchReturn != null) {
+            returnFromSearch()
             return
         }
         val nx = nextIndex(true)
@@ -564,6 +768,13 @@ class PlaybackService : Service() {
 
     private fun failTrack() {
         prepared = false
+        // Brano cercato illeggibile: si torna al contesto precedente invece
+        // di avanzare nella cartella cercata senza avviso.
+        if (searchReturn != null) {
+            errors = 0
+            returnFromSearch()
+            return
+        }
         errors++
         if (queue.size <= 1 || errors >= queue.size) {
             playing = false

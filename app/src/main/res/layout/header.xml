@@ -115,8 +115,8 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Volume a sinistra (canale multimediale) e tasto VOCALI a destra, nello
-         spazio libero della stessa riga: nessun controllo si sposta o si copre -->
+    <!-- Volume a sinistra (canale multimediale). Niente tasto VOCALI:
+         le chiamate si disattivano dall'interruttore nelle impostazioni. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -144,30 +144,6 @@
             android:progressBackgroundTint="#66FFFFFF"
             android:progressTint="@color/accent"
             android:thumbTint="@color/accent" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <!-- VOCALI: scollega solo il vivavoce (HFP), la musica A2DP resta.
-             Alto contrasto, grande e leggibile anche di giorno. -->
-        <Button
-            android:id="@+id/btnVocali"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:minWidth="124dp"
-            android:background="@drawable/bg_pill"
-            android:contentDescription="Vocali: microfono del telefono"
-            android:elevation="4dp"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:stateListAnimator="@null"
-            android:text="VOCALI"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
     <View
