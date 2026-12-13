@@ -386,6 +386,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
         volume.progressTintList = ColorStateList.valueOf(accent)
         volume.thumbTintList = ColorStateList.valueOf(accent)
         btnSearch.imageTintList = ColorStateList.valueOf(accent)
+        // pastiglia della lente con bordo nel colore del tema: si vede subito
+        btnSearch.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 28 * dp
+            setColor(Color.parseColor("#1F2632"))
+            setStroke((2 * dp).toInt().coerceAtLeast(2), accent)
+        }
         btnPlay.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(accent)

@@ -66,6 +66,22 @@
             android:gravity="center_vertical|end"
             android:orientation="horizontal">
 
+            <!-- Ricerca: cerca un brano fra tutte le cartelle di musica.
+                 Pastiglia col colore del tema, prima di data e ora: si vede e si
+                 tocca subito, senza rischiare di premere l'ingranaggio. -->
+            <ImageButton
+                android:id="@+id/btnSearch"
+                android:layout_width="@dimen/search_btn"
+                android:layout_height="@dimen/search_btn"
+                android:layout_marginEnd="@dimen/gap"
+                android:background="@drawable/bg_pill"
+                android:contentDescription="Cerca un brano"
+                android:elevation="4dp"
+                android:padding="@dimen/search_pad"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_search"
+                android:tint="@color/accent" />
+
             <TextClock
                 android:id="@+id/dateClock"
                 android:layout_width="wrap_content"
@@ -85,20 +101,6 @@
                 android:format24Hour="HH:mm"
                 android:textColor="#FFFFFF"
                 android:textSize="@dimen/clock_sp" />
-
-            <!-- Ricerca: cerca un brano fra tutte le cartelle di musica.
-                 Pastiglia col colore del tema: si vede subito, sempre in alto. -->
-            <ImageButton
-                android:id="@+id/btnSearch"
-                android:layout_width="@dimen/search_btn"
-                android:layout_height="@dimen/search_btn"
-                android:layout_marginStart="@dimen/gap"
-                android:background="@drawable/bg_pill"
-                android:contentDescription="Cerca un brano"
-                android:padding="@dimen/search_pad"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_search"
-                android:tint="@color/accent" />
 
             <!-- Impostazioni: tema (palette colori) e uscita audio -->
             <ImageButton

@@ -47,6 +47,6 @@
     <dimen name="vol_w">240dp</dimen>
     <dimen name="vol_h">26dp</dimen>
     <dimen name="vol_icon">20dp</dimen>
-    <dimen name="search_btn">46dp</dimen>
-    <dimen name="search_pad">10dp</dimen>
+    <dimen name="search_btn">58dp</dimen>
+    <dimen name="search_pad">12dp</dimen>
 </resources>
