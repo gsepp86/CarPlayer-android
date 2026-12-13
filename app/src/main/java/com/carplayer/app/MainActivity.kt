@@ -28,11 +28,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.provider.Settings
-import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.text.style.RelativeSizeSpan
 import android.os.Build
 import android.os.Bundle
@@ -46,7 +44,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
@@ -784,9 +785,22 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         val v = layoutInflater.inflate(R.layout.dialog_search, null)
         val input = v.findViewById<EditText>(R.id.searchInput)
+        val searchButton = v.findViewById<Button>(R.id.searchButton)
         val results = v.findViewById<ListView>(R.id.searchList)
         val emptyView = v.findViewById<TextView>(R.id.searchEmpty)
         var found: List<Track> = emptyList()
+        var searchGen = 0
+        var dlg: AlertDialog? = null
+
+        // tasto CERCA grande di fianco al campo, col colore del tema come gli altri tasti
+        searchButton.apply {
+            setTextColor(baseBg)
+            typeface = listFont
+            background = GradientDrawable().apply {
+                cornerRadius = 12 * dp
+                setColor(accent)
+            }
+        }
 
         val ad = object : BaseAdapter() {
             override fun getCount() = found.size
@@ -815,40 +829,81 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         results.adapter = ad
 
+        // Niente ricerca in tempo reale: la CPU dell'autoradio è lenta e filtrare
+        // a ogni carattere digitato la metteva in ginocchio. Si scrive con calma
+        // e la ricerca parte solo col tasto CERCA (o con Invio sulla tastiera).
+        // Anche così la ricerca gira su un thread a parte, non sul thread
+        // principale, e le forme normalizzate si calcolano una volta sola.
         fun filter(q: String) {
-            val n = norm(q)
-            val list = if (n.isEmpty()) library else library.filter {
-                norm(it.title).contains(n) || norm(it.artist).contains(n) ||
-                    norm(Library.folderLabel(it.folder, rootPath())).contains(n)
-            }
-            found = list.sortedBy { norm(it.title) }.take(400)
+            val gen = ++searchGen
+            val lib = library
+            val root = rootPath()
+            searchButton.isEnabled = false
+            emptyView.text = "Ricerca in corso…"
+            // se ci sono già risultati in vista restano lì finché arrivano i nuovi
             emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
-            ad.notifyDataSetChanged()
+            Thread {
+                val n = norm(q)
+                // etichette delle cartelle normalizzate una volta per cartella,
+                // non una volta per brano
+                val folderNorm = HashMap<String, String>()
+                val hits = ArrayList<Pair<String, Track>>()
+                for (t in lib) {
+                    val title = norm(t.title)
+                    if (n.isEmpty() || title.contains(n) || norm(t.artist).contains(n) ||
+                        folderNorm.getOrPut(t.folder) {
+                            norm(Library.folderLabel(t.folder, root))
+                        }.contains(n)
+                    ) hits.add(title to t)
+                }
+                val list = hits.sortedBy { it.first }.take(400).map { it.second }
+                runOnUiThread {
+                    // risultato vecchio o finestra già chiusa: si butta via
+                    if (gen != searchGen || dlg?.isShowing != true) return@runOnUiThread
+                    found = list
+                    emptyView.text = "Nessun brano trovato"
+                    emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
+                    searchButton.isEnabled = true
+                    ad.notifyDataSetChanged()
+                }
+            }.start()
         }
 
-        input.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) = filter(s?.toString().orEmpty())
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
-        })
+        fun startSearch() {
+            // tastiera giù, così si vedono subito i risultati
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(input.windowToken, 0)
+            filter(input.text?.toString().orEmpty())
+        }
+        searchButton.setOnClickListener { startSearch() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE
+            ) {
+                startSearch()
+                true
+            } else false
+        }
 
-        val dlg = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        val d = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setView(v)
             .setNegativeButton("Chiudi", null)
             .create()
+        dlg = d
         results.setOnItemClickListener { _, _, pos, _ ->
             playSearchResult(found.getOrNull(pos))
-            dlg.dismiss()
+            d.dismiss()
         }
-        dlg.setOnShowListener {
-            dlg.window?.setLayout(
+        d.setOnShowListener {
+            d.window?.setLayout(
                 (resources.displayMetrics.widthPixels * 0.62f).toInt(),
                 (resources.displayMetrics.heightPixels * 0.85f).toInt()
             )
-            dlg.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+            d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
             input.requestFocus()
         }
-        dlg.show()
+        d.show()
+        // all'apertura l'elenco completo, come prima; campo vuoto + CERCA lo ripristina
         filter("")
     }
 
