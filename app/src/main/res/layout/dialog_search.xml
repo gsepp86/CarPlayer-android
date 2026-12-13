@@ -9,6 +9,7 @@
     android:padding="20dp">
 
     <TextView
+        android:id="@+id/searchTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:letterSpacing="0.15"
@@ -29,12 +30,15 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:background="@drawable/bg_pill"
             android:hint="Titolo, autore o cartella"
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
-            android:paddingTop="12dp"
-            android:paddingBottom="12dp"
+            android:paddingStart="18dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="14dp"
             android:singleLine="true"
             android:textColor="#FFFFFF"
             android:textColorHint="@color/gray"
@@ -75,7 +79,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="Nessun brano trovato"
-            android:textColor="@color/gray"
+            android:textColor="@color/text_soft"
             android:textSize="18sp"
             android:visibility="gone" />
     </FrameLayout>

@@ -40,7 +40,7 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="@color/gray"
+        android:textColor="@color/text_soft"
         android:textSize="16sp" />
 
     <ImageButton
@@ -48,7 +48,7 @@
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_gravity="center_horizontal"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_pill"
         android:padding="12dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_heart" />
@@ -65,7 +65,7 @@
             android:layout_height="wrap_content"
             android:gravity="end"
             android:text="0:00"
-            android:textColor="@color/gray"
+            android:textColor="@color/text_soft"
             android:textSize="13sp" />
 
         <SeekBar
@@ -81,7 +81,7 @@
             android:layout_width="44dp"
             android:layout_height="wrap_content"
             android:text="0:00"
-            android:textColor="@color/gray"
+            android:textColor="@color/text_soft"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -96,7 +96,7 @@
             android:id="@+id/btnShuffle"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_pill"
             android:padding="11dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_shuffle"
@@ -106,7 +106,7 @@
             android:id="@+id/btnPrev"
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_pill"
             android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_prev"
@@ -128,7 +128,7 @@
             android:id="@+id/btnNext"
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_pill"
             android:padding="12dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_next"
@@ -138,7 +138,7 @@
             android:id="@+id/btnRepeat"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_pill"
             android:padding="11dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_repeat"
@@ -199,7 +199,7 @@
             android:background="?android:attr/selectableItemBackground"
             android:gravity="center"
             android:padding="16dp"
-            android:textColor="@color/gray"
+            android:textColor="@color/text_soft"
             android:textSize="16sp"
             android:visibility="gone" />
     </FrameLayout>

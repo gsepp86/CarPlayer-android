@@ -30,7 +30,7 @@ class SeekPillBar @JvmOverloads constructor(
         }
 
     /** Colore della scanalatura vuota. */
-    var trackColor: Int = 0xFF26324D.toInt()
+    var trackColor: Int = 0xFF3D4A63.toInt() // traccia ben visibile anche di giorno
         set(v) {
             field = v
             trackPaint.color = v

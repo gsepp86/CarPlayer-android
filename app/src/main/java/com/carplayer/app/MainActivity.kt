@@ -69,7 +69,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     private var accent = 0
     private val white = 0xFFFFFFFF.toInt()
-    private val gray = 0xFF9AA3AF.toInt()
+    private val gray = 0xFFC9D2E0.toInt() // grigio-azzurro chiaro come nel launcher, leggibile di giorno
+    private val soft = 0xFFE4EAF3.toInt() // testo secondario quasi bianco
     private val heartRed = 0xFFFF4D6D.toInt()
     private var baseBg = 0
     private var bgStyle = 0
@@ -391,25 +392,27 @@ class MainActivity : Activity(), PlaybackService.Listener {
         btnSearch.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 28 * dp
-            setColor(Color.parseColor("#1F2632"))
+            setColor(Color.parseColor("#242E3C"))
             setStroke((2 * dp).toInt().coerceAtLeast(2), accent)
         }
         btnPlay.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(accent)
+            // bordo bianco pieno come nel launcher: il play si trova a colpo d'occhio
+            setStroke((2 * dp).toInt().coerceAtLeast(2), white)
         }
         btnPlay.imageTintList = ColorStateList.valueOf(baseBg)
         seek.accentColor = accent
         showList?.findViewById<ImageView>(R.id.ivHandle)?.imageTintList =
             ColorStateList.valueOf(accent)
-        tabFolder.setTextColor(if (viewFavs) gray else accent)
+        tabFolder.setTextColor(if (viewFavs) soft else accent)
         tabFavs.setTextColor(heartRed)
         // griglia dei brani: ogni traccia è una cella con linee di confine nette
-        val line = Color.argb(165, Color.red(accent), Color.green(accent), Color.blue(accent))
-        val stroke = (1 * dp).toInt().coerceAtLeast(1)
-        cellOdd = cell(Color.argb(34, 255, 255, 255), line, stroke)
-        cellEven = cell(Color.argb(12, 255, 255, 255), line, stroke)
-        cellCur = cell((accent and 0x00FFFFFF) or 0x3A000000, line, stroke)
+        val line = Color.argb(210, Color.red(accent), Color.green(accent), Color.blue(accent))
+        val stroke = (1.5f * dp).toInt().coerceAtLeast(2)
+        cellOdd = cell(Color.argb(52, 255, 255, 255), line, stroke)
+        cellEven = cell(Color.argb(30, 255, 255, 255), line, stroke)
+        cellCur = cell((accent and 0x00FFFFFF) or 0x55000000, line, stroke)
     }
 
     // ---------------------------------------------------------------- volume
@@ -573,9 +576,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // due sole voci, compatte: ALBUM (in stampatello) e il cuore dei preferiti
         tabFolder.text = "ALBUM"
         tabFavs.text = "♥"
-        tabFolder.setTextColor(if (viewFavs) gray else accent)
+        tabFolder.setTextColor(if (viewFavs) soft else accent)
         tabFavs.setTextColor(heartRed)
-        tabFavs.alpha = if (viewFavs) 1f else 0.55f
+        tabFavs.alpha = if (viewFavs) 1f else 0.75f
 
         when {
             library.isEmpty() ->
@@ -680,7 +683,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val lv = ListView(this).apply {
             adapter = FolderAdapter(items)
             divider = ColorDrawable(
-                Color.argb(110, Color.red(accent), Color.green(accent), Color.blue(accent))
+                Color.argb(170, Color.red(accent), Color.green(accent), Color.blue(accent))
             )
             dividerHeight = (1 * dp).toInt().coerceAtLeast(1)
             setOnItemClickListener { _, _, pos, _ ->
@@ -759,8 +762,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         typeface = listFont
         setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
         background = GradientDrawable().apply {
-            cornerRadius = 12 * dp
+            cornerRadius = 14 * dp
             setColor(fill)
+            setStroke((1.5f * dp).toInt().coerceAtLeast(2), 0x73FFFFFF)
         }
         setOnClickListener { tap() }
     }
@@ -784,6 +788,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             return
         }
         val v = layoutInflater.inflate(R.layout.dialog_search, null)
+        v.findViewById<TextView>(R.id.searchTitle).setTextColor(accent)
         val input = v.findViewById<EditText>(R.id.searchInput)
         val searchButton = v.findViewById<Button>(R.id.searchButton)
         val results = v.findViewById<ListView>(R.id.searchList)
@@ -797,8 +802,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
             setTextColor(baseBg)
             typeface = listFont
             background = GradientDrawable().apply {
-                cornerRadius = 12 * dp
+                cornerRadius = 14 * dp
                 setColor(accent)
+                setStroke((2 * dp).toInt().coerceAtLeast(2), white)
             }
         }
 
@@ -823,7 +829,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 }
                 row.findViewById<ImageView>(R.id.itFav).visibility =
                     if (t.path in favSet) View.VISIBLE else View.GONE
-                row.setBackgroundColor(if (cur) (accent and 0x00FFFFFF) or 0x22000000 else 0)
+                row.setBackgroundColor(if (cur) (accent and 0x00FFFFFF) or 0x40000000 else 0)
                 return row
             }
         }
@@ -1054,9 +1060,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         heart.setImageResource(heartIcon(t))
         heart.imageTintList = ColorStateList.valueOf(if (t != null && t.path in favSet) accent else white)
-        btnShuffle.alpha = if (s.shuffle) 1f else 0.35f
+        btnShuffle.alpha = if (s.shuffle) 1f else 0.55f
         btnRepeat.setImageResource(if (s.repeat == 2) R.drawable.ic_repeat_one else R.drawable.ic_repeat)
-        btnRepeat.alpha = if (s.repeat == 0) 0.35f else 1f
+        btnRepeat.alpha = if (s.repeat == 0) 0.55f else 1f
         val d = s.durationMs
         seek.max = if (d > 0) d else 1
         tvDur.text = fmt(d)
@@ -1073,8 +1079,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val px = Bitmap.createScaledBitmap(b, 1, 1, true).getPixel(0, 0)
             val hsv = FloatArray(3)
             Color.colorToHSV(px, hsv)
-            hsv[1] = min(hsv[1], 0.6f)
-            hsv[2] = 0.30f
+            hsv[1] = min(hsv[1], 0.5f)
+            hsv[2] = 0.24f
             mix(Color.HSVToColor(hsv), styleStart, 0.5f)
         }
         ValueAnimator.ofObject(ArgbEvaluator(), bgColor, target).apply {
@@ -1517,7 +1523,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         v.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(color)
-            if (selected) setStroke((3 * dp).toInt(), white)
+            // bordo sempre visibile; anello spesso e bianco sul selezionato, come nel launcher
+            if (selected) setStroke((4 * dp).toInt().coerceAtLeast(4), white)
+            else setStroke((1.5f * dp).toInt().coerceAtLeast(2), 0x59FFFFFF)
         }
         v.setOnClickListener { tap() }
         return v
@@ -1534,8 +1542,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         v.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR, intArrayOf(st.start, st.end)
         ).apply {
-            cornerRadius = 10 * dp
-            if (selected) setStroke((3 * dp).toInt(), white)
+            cornerRadius = 12 * dp
+            if (selected) setStroke((4 * dp).toInt().coerceAtLeast(4), white)
+            else setStroke((1.5f * dp).toInt().coerceAtLeast(2), 0x59FFFFFF)
         }
         v.setOnClickListener { tap() }
         return v
@@ -1687,10 +1696,15 @@ class MainActivity : Activity(), PlaybackService.Listener {
         for (k in 0 until stripBox.childCount) {
             val v = stripBox.getChildAt(k)
             val isCur = stripFrom + k == cur
-            v.setBackgroundResource(if (isCur) R.drawable.bg_thumb_current else 0)
-            v.alpha = if (isCur) 1f else 0.8f
+            // bordo nel colore vero del tema (prima era verde fisso anche con altri temi)
+            v.background = if (isCur) GradientDrawable().apply {
+                cornerRadius = 14 * dp
+                setColor((accent and 0x00FFFFFF) or 0x40000000)
+                setStroke((3 * dp).toInt().coerceAtLeast(3), accent)
+            } else null
+            v.alpha = if (isCur) 1f else 0.92f
             val tv = v.findViewById<TextView>(R.id.thTitle)
-            tv.setTextColor(if (isCur) accent else gray)
+            tv.setTextColor(if (isCur) accent else soft)
             tv.paintFlags = if (isCur) tv.paintFlags or Paint.UNDERLINE_TEXT_FLAG
             else tv.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
         }

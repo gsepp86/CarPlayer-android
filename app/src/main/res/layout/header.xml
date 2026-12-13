@@ -90,7 +90,7 @@
                 android:format12Hour="EEE d MMM"
                 android:format24Hour="EEE d MMM"
                 android:textAllCaps="true"
-                android:textColor="@color/gray"
+                android:textColor="@color/text_soft"
                 android:textSize="@dimen/date_sp" />
 
             <TextClock
@@ -108,8 +108,8 @@
                 android:layout_width="@dimen/gear"
                 android:layout_height="@dimen/gear"
                 android:layout_marginStart="@dimen/gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:padding="4dp"
+                android:background="@drawable/bg_pill"
+                android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_gear" />
         </LinearLayout>
@@ -128,7 +128,7 @@
             android:layout_height="@dimen/vol_icon"
             android:contentDescription="Volume"
             android:src="@drawable/ic_speaker"
-            android:tint="@color/gray" />
+            android:tint="@color/text_soft" />
 
         <SeekBar
             android:id="@+id/volume"
@@ -140,6 +140,7 @@
             android:minHeight="8dp"
             android:paddingStart="0dp"
             android:paddingEnd="0dp"
+            android:progressBackgroundTint="#66FFFFFF"
             android:progressTint="@color/accent"
             android:thumbTint="@color/accent" />
     </LinearLayout>
@@ -147,5 +148,5 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#22FFFFFF" />
+        android:background="#40FFFFFF" />
 </LinearLayout>

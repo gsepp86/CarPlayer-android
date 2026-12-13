@@ -32,15 +32,15 @@ object Themes {
         0xFF90A4AE.toInt()  // grigio
     )
 
-    /** Sfondi sfumati, abbastanza scuri da lasciare leggibile il testo bianco. */
+    /** Sfondi sfumati profondi come nel launcher: il testo bianco si stacca bene anche di giorno. */
     val BACKGROUNDS = listOf(
-        BgStyle(0xFF161C28.toInt(), 0xFF07090D.toInt()), // notte
-        BgStyle(0xFF2C1B4F.toInt(), 0xFF0B0714.toInt()), // viola
-        BgStyle(0xFF0B2E3A.toInt(), 0xFF040E13.toInt()), // oceano
-        BgStyle(0xFF3A1A1C.toInt(), 0xFF0F0607.toInt()), // rosso
-        BgStyle(0xFF1B3A2A.toInt(), 0xFF060F0A.toInt()), // bosco
-        BgStyle(0xFF3A2A10.toInt(), 0xFF120C04.toInt()), // ambra
-        BgStyle(0xFF1A2340.toInt(), 0xFF080B14.toInt())  // blu
+        BgStyle(0xFF10161F.toInt(), 0xFF07090D.toInt()), // notte
+        BgStyle(0xFF21153D.toInt(), 0xFF0B0714.toInt()), // viola
+        BgStyle(0xFF08232D.toInt(), 0xFF040E13.toInt()), // oceano
+        BgStyle(0xFF2C1214.toInt(), 0xFF0F0607.toInt()), // rosso
+        BgStyle(0xFF132B1F.toInt(), 0xFF060F0A.toInt()), // bosco
+        BgStyle(0xFF2C1F0B.toInt(), 0xFF120C04.toInt()), // ambra
+        BgStyle(0xFF121A30.toInt(), 0xFF080B14.toInt())  // blu
     )
 
     fun accent(c: Context): Int = Prefs.int(c, "accent", DEFAULT_ACCENT)

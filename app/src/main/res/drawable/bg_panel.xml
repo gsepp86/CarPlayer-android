@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pannello della lista brani: fondo piu' chiaro dello sfondo e bordo ben
+     visibile, come i pannelli di CarLauncherCP, cosi' le due app sono uniformi -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#1CFFFFFF" />
+    <stroke android:width="1.5dp" android:color="#59FFFFFF" />
+    <corners android:radius="18dp" />
+</shape>

@@ -75,7 +75,7 @@
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:textColor="@color/gray"
+                    android:textColor="@color/text_soft"
                     android:textSize="@dimen/artist_sp" />
 
                 <!-- Barra brano: spessa il doppio -->
@@ -92,7 +92,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="end"
                         android:text="0:00"
-                        android:textColor="@color/gray"
+                        android:textColor="@color/text_soft"
                         android:textSize="@dimen/time_sp" />
 
                     <!-- barra a tacca: tocco e trascinamento su tutta la lunghezza -->
@@ -108,7 +108,7 @@
                         android:layout_height="wrap_content"
                         android:paddingStart="4dp"
                         android:text="0:00"
-                        android:textColor="@color/gray"
+                        android:textColor="@color/text_soft"
                         android:textSize="@dimen/time_sp" />
                 </LinearLayout>
 
@@ -135,7 +135,7 @@
                 android:layout_width="@dimen/heart"
                 android:layout_height="@dimen/heart"
                 android:layout_marginHorizontal="@dimen/ctl_gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill"
                 android:padding="@dimen/ico_pad"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_heart" />
@@ -145,7 +145,7 @@
                 android:layout_width="@dimen/ctl_side"
                 android:layout_height="@dimen/ctl_side"
                 android:layout_marginHorizontal="@dimen/ctl_gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill"
                 android:padding="@dimen/ico_pad"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_shuffle"
@@ -156,7 +156,7 @@
                 android:layout_width="@dimen/ctl_mid"
                 android:layout_height="@dimen/ctl_mid"
                 android:layout_marginHorizontal="@dimen/ctl_gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill"
                 android:padding="@dimen/ico_pad"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_prev"
@@ -178,7 +178,7 @@
                 android:layout_width="@dimen/ctl_mid"
                 android:layout_height="@dimen/ctl_mid"
                 android:layout_marginHorizontal="@dimen/ctl_gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill"
                 android:padding="@dimen/ico_pad"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_next"
@@ -189,7 +189,7 @@
                 android:layout_width="@dimen/ctl_side"
                 android:layout_height="@dimen/ctl_side"
                 android:layout_marginHorizontal="@dimen/ctl_gap"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/bg_pill"
                 android:padding="@dimen/ico_pad"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_repeat"
@@ -204,8 +204,11 @@
             android:id="@+id/rightCol"
             android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_marginStart="@dimen/gap"
             android:layout_weight="3"
-            android:orientation="vertical">
+            android:background="@drawable/bg_panel"
+            android:orientation="vertical"
+            android:padding="6dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -259,7 +262,7 @@
                     android:background="?android:attr/selectableItemBackground"
                     android:gravity="center"
                     android:padding="16dp"
-                    android:textColor="@color/gray"
+                    android:textColor="@color/text_soft"
                     android:textSize="@dimen/tab_sp"
                     android:visibility="gone" />
             </FrameLayout>

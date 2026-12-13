@@ -2,7 +2,7 @@
 <!-- Brano in esecuzione nella striscia: bordo più marcato nel colore del tema -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#243DDC97" />
+    <solid android:color="#403DDC97" />
     <stroke android:width="3dp" android:color="@color/accent" />
     <corners android:radius="14dp" />
 </shape>

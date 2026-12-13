@@ -55,17 +55,17 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1f
-        color = 0xFF1E2025.toInt()
+        color = 0xFF2E333D.toInt()
     }
     // Linea esterna del disco: non più netta, ma una fascia sfumata che si
     // scioglie nello sfondo della schermata.
-    private val rimColor = 0xFF6B7280.toInt()
+    private val rimColor = 0xFF9AA7BA.toInt()
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG)
     // Linea intorno all'etichetta centrale: come era prima (più sottile e scura).
     private val innerRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2f * density
-        color = 0xFF2B2E35.toInt()
+        color = 0xFF454C59.toInt()
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -74,7 +74,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val bodyRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.5f * density
-        color = 0xFF6B7280.toInt()
+        color = 0xFF9AA7BA.toInt()
     }
     private val window = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0B0D11.toInt() }
     private val reel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A1D23.toInt() }
@@ -103,7 +103,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val baseline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * density
-        color = 0x33FFFFFF
+        color = 0x59FFFFFF
     }
 
     // fumo: uno sprite morbido, disegnato una volta e poi tinto e riusato
@@ -396,7 +396,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         reel(c, lx, win.centerY(), rad, rot)
         reel(c, rx, win.centerY(), rad, -rot)
 
-        bodyRim.color = 0xFF6B7280.toInt()
+        bodyRim.color = 0xFF9AA7BA.toInt()
         bodyRim.strokeWidth = 2.5f * density
         c.drawRoundRect(rect, rr, rr, bodyRim)
     }
