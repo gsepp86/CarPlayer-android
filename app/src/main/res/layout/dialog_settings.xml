@@ -227,6 +227,45 @@
             android:textSize="14sp"
             android:visibility="gone" />
 
+        <Switch
+            android:id="@+id/switchAudioTelefono"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:layout_marginTop="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:text="Audio telefono nelle casse"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Quando il telefono riproduce un vocale o audio Bluetooth, l'autoradio passa da sola alla sorgente Bluetooth e poi torna indietro."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/audioTelefonoStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/audioTelefonoDiag"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="4dp"
+            android:textColor="#FFB3C1"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

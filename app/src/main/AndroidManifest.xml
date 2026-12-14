@@ -23,6 +23,30 @@
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Audio telefono nelle casse: individuare a runtime l'app/sorgente
+         Bluetooth audio dell'autoradio fra le app avviabili -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.syu.bt" />
+        <package android:name="com.syu.bluetooth" />
+        <package android:name="com.microntek.bluetooth" />
+        <package android:name="com.mtc.bluetooth" />
+        <package android:name="com.ts.bluetooth" />
+        <package android:name="com.topway.bluetooth" />
+        <package android:name="com.autochips.bluetooth" />
+        <package android:name="com.spd.bluetooth" />
+        <package android:name="com.nwd.bluetooth" />
+        <package android:name="com.hzbhd.bluetooth" />
+        <package android:name="com.fyt.bluetooth" />
+        <package android:name="com.car.bluetooth" />
+        <package android:name="com.bluetooth.music" />
+        <package android:name="com.bt.music" />
+        <package android:name="com.carlaunchercp" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"

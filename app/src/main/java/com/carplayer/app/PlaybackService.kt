@@ -143,6 +143,10 @@ class PlaybackService : Service() {
     /** Volume abbassato mentre un'altra app (WhatsApp, navigatore, chiamata) sta suonando. */
     private var ducked = false
     private var duckToken = 0
+    /** Musica messa in pausa per l'audio del telefono (vocale Bluetooth). */
+    private var pausedByBtAudio = false
+    /** Pausa/ripresa comandate da AudioTelefono, non dall'utente. */
+    private var btAudioCommand = false
 
     /** La schermata del player è davanti: a fine chiamata si torna qui. */
     var uiVisible = false
@@ -229,6 +233,42 @@ class PlaybackService : Service() {
             )
         }
         main.postDelayed(callWatch, 1200)
+        // Audio telefono nelle casse: il rilevamento vive nel servizio, così
+        // funziona anche con CarPlayer in background mentre suona. La pausa e
+        // la ripresa locali restano responsabilità di CarPlayer anche quando
+        // il cambio sorgente lo gestisce CarLauncherCP (claim broadcast).
+        AudioTelefono.init(this, "carplayer", object : AudioTelefono.Hooks {
+            override fun localPlaying(): Boolean = playing
+            override fun pauseLocal(): Boolean = pauseForBtAudio()
+            override fun resumeLocal() = resumeFromBtAudio()
+            override fun bringToFront() = openPlayer()
+        })
+    }
+
+    /** Pausa per l'audio del telefono: solo se stava suonando. */
+    fun pauseForBtAudio(): Boolean {
+        if (!playing) return false
+        btAudioCommand = true
+        pause()
+        btAudioCommand = false
+        pausedByBtAudio = true
+        return true
+    }
+
+    /** Ripresa dopo l'audio del telefono: solo se la pausa era nostra. */
+    fun resumeFromBtAudio() {
+        if (!pausedByBtAudio) return
+        pausedByBtAudio = false
+        btAudioCommand = true
+        play()
+        btAudioCommand = false
+    }
+
+    /** Azione manuale dell'utente: annulla ripresa/ritorno automatici. */
+    private fun manualAction() {
+        if (btAudioCommand) return
+        pausedByBtAudio = false
+        AudioTelefono.notifyManualLocalAction()
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -248,6 +288,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        AudioTelefono.setHooks(null)
         savePosition()
         main.removeCallbacks(callWatch)
         abandonFocus()
@@ -290,6 +331,7 @@ class PlaybackService : Service() {
      * contesto di ritorno originale e cambia solo il brano cercato.
      */
     fun playSearched(track: Track, folderQueue: List<Track>, folderContext: QueueContext): SearchedResult {
+        manualAction()
         val pending = searchReturn
         if (pending != null) {
             // Catena: stesso ritorno originale, nuovo brano cercato.
@@ -404,6 +446,7 @@ class PlaybackService : Service() {
     }
 
     fun play() {
+        manualAction()
         val t = current ?: return
         if (!prepared || engine == null) {
             // prepare fallita o player perso: si riparte davvero, non si resta in attesa
@@ -424,6 +467,7 @@ class PlaybackService : Service() {
     }
 
     fun pause() {
+        manualAction()
         engine?.pause()
         playing = false
         pendingPlay = false
@@ -434,6 +478,7 @@ class PlaybackService : Service() {
     fun togglePlay() { if (playing) pause() else play() }
 
     fun next() {
+        manualAction()
         if (queue.isEmpty()) return
         // Successivo manuale durante un brano cercato: vale la scelta
         // predefinita (ritorno al contesto precedente), salvo «Continua in…»
@@ -455,6 +500,7 @@ class PlaybackService : Service() {
      * Non mette mai in pausa: se il brano è già caricato ma fermo, lo avvia davvero.
      */
     fun playAt(i: Int) {
+        manualAction()
         if (i !in queue.indices) return
         if (i == index) {
             if (!playing || engine?.isPlaying != true) play()
@@ -485,6 +531,7 @@ class PlaybackService : Service() {
     }
 
     fun prev() {
+        manualAction()
         if (queue.isEmpty()) return
         if (prepared && positionMs > 3000) { seekTo(0); return }
         // Precedente a inizio brano cercato: torna al contesto precedente,

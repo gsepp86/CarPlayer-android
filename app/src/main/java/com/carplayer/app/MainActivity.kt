@@ -317,6 +317,11 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // Niente tasto in schermata, niente pannello, niente timer.
         telefonoBt = TelefonoBluetoothManager(this) { settingsRepaint?.invoke() }
         telefonoBt.start()
+        // Audio telefono nelle casse: stesso interruttore e stessa logica di
+        // CarLauncherCP. Gli agganci pausa/ripresa li fornisce PlaybackService.
+        AudioTelefono.init(this, "carplayer", null)
+        AudioTelefono.onChanged = { settingsRepaint?.invoke() }
+        AudioTelefono.attachActivity(this)
         createSearchPanel()
         setupVolume()
         val dlFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
@@ -369,6 +374,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onStart() {
         super.onStart()
+        AudioTelefono.setForeground(true)
+        AudioTelefono.refresh()
         ui.post(ticker)
         svc?.setUiVisible(true)
         if (::telefonoBt.isInitialized) telefonoBt.refresh()
@@ -377,6 +384,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     }
 
     override fun onStop() {
+        AudioTelefono.setForeground(false)
         ui.removeCallbacks(ticker)
         svc?.setUiVisible(false)
         svc?.savePosition()
@@ -496,6 +504,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (AudioTelefono.onPermissionResult(code, res)) return
         if (::telefonoBt.isInitialized && telefonoBt.onPermissionResult(code, res)) return
         if (code == reqPhone) {
             readSelfNumber()
@@ -1489,10 +1498,38 @@ class MainActivity : Activity(), PlaybackService.Listener {
             if (!paintingHfp) telefonoBt.setEnabled(want)
             paintHfp()
         }
-        settingsRepaint = { paintHfp() }
+        // Audio telefono nelle casse: interruttore persistente, applicato
+        // subito come quello HFP, con stato e diagnostica propri.
+        val audioTelSwitch = v.findViewById<Switch>(R.id.switchAudioTelefono)
+        val audioTelStatus = v.findViewById<TextView>(R.id.audioTelefonoStatus)
+        val audioTelDiag = v.findViewById<TextView>(R.id.audioTelefonoDiag)
+        audioTelSwitch.typeface = listFont
+        if (Build.VERSION.SDK_INT >= 23) {
+            audioTelSwitch.thumbTintList = ColorStateList.valueOf(accent)
+            audioTelSwitch.trackTintList = ColorStateList.valueOf(
+                (accent and 0x00FFFFFF) or 0x66000000
+            )
+        }
+        var paintingAudioTel = false
+        fun paintAudioTel() {
+            paintingAudioTel = true
+            audioTelSwitch.isChecked = AudioTelefono.enabled
+            paintingAudioTel = false
+            audioTelStatus.text = AudioTelefono.statusText()
+            val diagText = AudioTelefono.diagnosticText()
+            audioTelDiag.text = diagText.orEmpty()
+            audioTelDiag.visibility = if (diagText.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        audioTelSwitch.setOnCheckedChangeListener { _, want ->
+            if (!paintingAudioTel) AudioTelefono.setEnabled(want)
+            paintAudioTel()
+        }
+        settingsRepaint = { paintHfp(); paintAudioTel() }
         dlg.setOnDismissListener { settingsRepaint = null }
         telefonoBt.refresh()
+        AudioTelefono.refresh()
         paintHfp()
+        paintAudioTel()
         // controllo del brano in corso: dice se il file si apre e se esiste il decoder
         Thread {
             val t = svc?.current ?: return@Thread
