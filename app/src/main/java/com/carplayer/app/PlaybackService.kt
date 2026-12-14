@@ -248,6 +248,7 @@ class PlaybackService : Service() {
                 applyVolume()
             }
             override fun bringToFront() = openPlayer()
+            override fun localTitle(): String? = current?.title
         })
     }
 

@@ -1503,6 +1503,42 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val audioTelSwitch = v.findViewById<Switch>(R.id.switchAudioTelefono)
         val audioTelStatus = v.findViewById<TextView>(R.id.audioTelefonoStatus)
         val audioTelDiag = v.findViewById<TextView>(R.id.audioTelefonoDiag)
+        // Overlay messaggio vocale: stato del permesso «Visualizza sopra
+        // altre app» e pulsante per concederlo. Si ridipinge con
+        // paintAudioTel (anche al ritorno dalle impostazioni di sistema,
+        // via onStart -> AudioTelefono.refresh -> settingsRepaint).
+        val overlayTelStatus = v.findViewById<TextView>(R.id.overlayTelefonoStatus)
+        val btnOverlayTel = v.findViewById<TextView>(R.id.btnOverlayTelefono)
+        btnOverlayTel.typeface = listFont
+        fun paintOverlayTel() {
+            val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+            overlayTelStatus.text = if (perm) {
+                "Overlay messaggio vocale: attivo. Durante il vocale " +
+                    "CarPlayer copre l'app Bluetooth dell'autoradio con una " +
+                    "schermata grande (titolo della traccia se disponibile, " +
+                    "altrimenti «Messaggio vocale in riproduzione», " +
+                    "animazione e tasto Torna)."
+            } else {
+                "Overlay messaggio vocale: non attivo, manca il permesso " +
+                    "«Visualizza sopra altre app». Senza permesso, durante " +
+                    "il vocale si vede l'app Bluetooth dell'autoradio e il " +
+                    "ritorno è solo automatico a fine audio."
+            }
+            btnOverlayTel.text = if (perm) {
+                "●  Overlay messaggio vocale attivo"
+            } else {
+                "○  Consenti overlay"
+            }
+            btnOverlayTel.setTextColor(if (perm) gray else accent)
+        }
+        btnOverlayTel.setOnClickListener {
+            val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+            if (!perm) {
+                toast("Concedi «Visualizza sopra altre app» a CarPlayer, poi torna indietro")
+            }
+            // Non chiudo le impostazioni: al ritorno la riga si aggiorna da sola.
+            openOverlaySettings()
+        }
         audioTelSwitch.typeface = listFont
         if (Build.VERSION.SDK_INT >= 23) {
             audioTelSwitch.thumbTintList = ColorStateList.valueOf(accent)
@@ -1519,6 +1555,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val diagText = AudioTelefono.diagnosticText()
             audioTelDiag.text = diagText.orEmpty()
             audioTelDiag.visibility = if (diagText.isNullOrBlank()) View.GONE else View.VISIBLE
+            paintOverlayTel()
         }
         audioTelSwitch.setOnCheckedChangeListener { _, want ->
             if (!paintingAudioTel) AudioTelefono.setEnabled(want)

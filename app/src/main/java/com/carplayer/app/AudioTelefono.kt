@@ -14,21 +14,29 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Build
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.os.Looper
 import android.telecom.TelecomManager
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
@@ -100,8 +108,13 @@ import java.util.Locale
  * rilevato più una grazia di 2,5 s. Niente doppi cambi, niente loop.
  * Rete di sicurezza: isA2dpPlaying sul proxy A2DP_SINK (profilo 11) ogni
  * 3 s a schermo acceso, per i firmware che perdono i broadcast. Durante il
- * passaggio, pillola discreta «Audio telefono • Torna» se il permesso
- * sopra le app è concesso. *
+ * passaggio, se il permesso sopra le app è concesso, un overlay a schermo
+ * intero copre l'app Bluetooth dell'autoradio: titolo dai metadati della
+ * sessione media Bluetooth se disponibili, altrimenti «Messaggio vocale in
+ * riproduzione» (l'app di provenienza non è distinguibile e non viene
+ * inventata), barre animate e tasto grande «Torna». Senza permesso nessun
+ * overlay: si vede l'app Bluetooth, come prima, e nelle impostazioni c'è
+ * il pulsante per concederlo.
  * Diagnostica onesta nelle impostazioni: ultimo evento con ora, sorgente
  * Bluetooth trovata, esito del passaggio e del ritorno, errore se il
  * firmware blocca. L'apertura dell'app Bluetooth è una richiesta al sistema:
@@ -126,6 +139,9 @@ object AudioTelefono {
 
         /** Riporta questa app in primo piano. */
         fun bringToFront()
+
+        /** Titolo della traccia locale (per «In pausa: …» nell'overlay). */
+        fun localTitle(): String?
     }
 
     private enum class Role { NONE, WAIT_CLAIM, CLAIMER, FOLLOWER }
@@ -153,7 +169,11 @@ object AudioTelefono {
     private var claimerOwner = ""
     private var claimExpiry = 0L
     private var phonePlayingSince = 0L
-    private var pill: TextView? = null
+    private var overlayRoot: LinearLayout? = null
+    private var overlayTitle: TextView? = null
+    private var overlaySubtitle: TextView? = null
+    private var overlayPaused: TextView? = null
+    private var overlayEq: PhoneEqView? = null
     private var myClaimForeground = false
     private var switched = false
     private var switchedAt = 0L
@@ -238,7 +258,7 @@ object AudioTelefono {
                 manualOverride = true
                 restorePhoneVolume("ritorno manuale")
                 hooks?.setLocalDuck(false)
-                hidePill()
+                hideOverlay()
                 saveEvent("ritorno manuale durante l'audio telefono: niente ripresa automatica")
             }
         }
@@ -300,7 +320,7 @@ object AudioTelefono {
             restorePhoneVolume("interruttore spento")
             hooks?.setLocalDuck(false)
             if (role == Role.CLAIMER) sendBroadcast("release")
-            hidePill()
+            hideOverlay()
             cancelTimers()
             role = Role.NONE
             phonePlaying = false
@@ -522,10 +542,19 @@ object AudioTelefono {
     private val mediaCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
             when (state?.state) {
-                PlaybackState.STATE_PLAYING -> onPhonePlaying("sessione media Bluetooth", false)
+                PlaybackState.STATE_PLAYING -> {
+                    onPhonePlaying("sessione media Bluetooth", false)
+                    updateOverlayTexts()
+                }
                 PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED ->
                     onPhoneStopped("sessione media Bluetooth ferma")
             }
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            // Titolo/artista della traccia Bluetooth arrivati o cambiati:
+            // se l'overlay è visibile, aggiorna solo i testi.
+            updateOverlayTexts()
         }
     }
 
@@ -566,7 +595,10 @@ object AudioTelefono {
             }
             update(msm.getActiveSessions(listener))
             msm.addOnActiveSessionsChangedListener({ controllers ->
-                if (controllers != null) update(controllers)
+                if (controllers != null) {
+                    update(controllers)
+                    updateOverlayTexts()
+                }
             }, listener, ui)
             mediaSessionsOn = true
             prefs?.edit()?.putBoolean(KEY_MEDIA_SIGNAL, true)?.apply()
@@ -719,6 +751,7 @@ object AudioTelefono {
                     // posto e niente ripresa locale sopra la chiamata.
                     restorePhoneVolume("chiamata in corso")
                     hooks?.setLocalDuck(false)
+                    hideOverlay()
                     manualOverride = true
                     wasLocalPlaying = false
                     saveEvent("chiamata in corso durante l'audio telefono: volume ripristinato")
@@ -740,6 +773,9 @@ object AudioTelefono {
     private val safetyNet = object : Runnable {
         override fun run() {
             ui.postDelayed(this, SAFETY_MS)
+            // Chiamata partita durante il vocale: l'overlay non deve coprire
+            // la schermata di chiamata (controllo anche nell'heartbeat).
+            if (overlayRoot != null && callActive()) hideOverlay()
             if (!enabled || !screenOn()) return
             if (!foreground && role == Role.NONE && hooks?.localPlaying() != true) return
             when (a2dpPlayingNow()) {
@@ -850,7 +886,7 @@ object AudioTelefono {
         val doResume = wasLocalPlaying && !manualOverride
         restorePhoneVolume(reason)
         hooks?.setLocalDuck(false)
-        hidePill()
+        hideOverlay()
         cancelTimers()
         role = Role.NONE
         switched = false
@@ -883,6 +919,7 @@ object AudioTelefono {
     private fun finishFollower(reason: String) {
         val doResume = wasLocalPlaying && !manualOverride
         hooks?.setLocalDuck(false)
+        hideOverlay() // sicurezza: da seguace l'overlay non si mostra, ma non resta mai appeso
         cancelTimers()
         role = Role.NONE
         switched = false
@@ -1119,62 +1156,267 @@ object AudioTelefono {
         prefs?.edit()?.putString(KEY_VOLUME, nowLabel() + " — " + text)?.apply()
     }
 
-    // ------------------------------------------------------------- pillola Torna
+    // ------------------------------------------------- overlay messaggio vocale
 
     /**
-     * Pillola discreta «Audio telefono • Torna» sopra la sorgente Bluetooth,
-     * solo se il permesso sopra le app è già concesso. Tocco: ritorno e
-     * ripresa immediati su scelta dell'utente, sessione chiusa con release.
+     * Overlay a schermo intero sopra la sorgente Bluetooth, solo se il
+     * permesso sopra le app è già concesso: copre l'app Bluetooth
+     * dell'autoradio durante il vocale. Mostra il titolo dai metadati della
+     * sessione media Bluetooth se disponibili, altrimenti «Messaggio vocale
+     * in riproduzione» (WhatsApp/Telegram/altre app non sono distinguibili e
+     * il nome non viene inventato), barre animate e tasto grande «Torna» con
+     * lo stesso percorso di ritorno della vecchia pillola. FLAG_NOT_FOCUSABLE:
+     * i tasti volume (e gli altri tasti hardware) restano all'autoradio.
+     * Senza permesso non mostra niente e il comportamento è quello di prima.
      */
-    private fun showPill() {
+    private fun showOverlay() {
         val c = appCtx ?: return
-        if (pill != null) return
+        if (overlayRoot != null) {
+            // Vocali consecutivi o nuovo segnale a overlay già visibile:
+            // aggiorna solo i testi, niente rimozione/riaggiunta.
+            updateOverlayTexts()
+            return
+        }
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(c)) return
         try {
-            val tv = TextView(c)
-            tv.text = "Audio telefono  •  Torna"
-            tv.setTextColor(Color.WHITE)
-            tv.textSize = 16f
-            val padH = (22 * c.resources.displayMetrics.density).toInt()
-            val padV = (12 * c.resources.displayMetrics.density).toInt()
-            tv.setPadding(padH, padV, padH, padV)
-            tv.background = GradientDrawable().apply {
+            val density = c.resources.displayMetrics.density
+            fun dp(v: Int): Int = (v * density).toInt()
+            val accent = Themes.accent(c)
+            val bg = Themes.bgStyle(c)
+
+            val root = LinearLayout(c)
+            root.orientation = LinearLayout.VERTICAL
+            root.gravity = Gravity.CENTER
+            root.setPadding(dp(40), dp(32), dp(40), dp(32))
+            root.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(bg.start, bg.end)
+            )
+
+            val label = TextView(c)
+            label.text = "AUDIO TELEFONO"
+            label.setTextColor(accent)
+            label.textSize = 16f
+            label.typeface = Typeface.DEFAULT_BOLD
+            label.letterSpacing = 0.2f
+            label.gravity = Gravity.CENTER
+            root.addView(
+                label,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { gravity = Gravity.CENTER_HORIZONTAL }
+            )
+
+            val title = TextView(c)
+            title.setTextColor(Color.WHITE)
+            title.textSize = 40f
+            title.typeface = Typeface.DEFAULT_BOLD
+            title.gravity = Gravity.CENTER
+            title.maxLines = 3
+            title.ellipsize = TextUtils.TruncateAt.END
+            root.addView(
+                title,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(18) }
+            )
+
+            val subtitle = TextView(c)
+            subtitle.setTextColor(0xFFE4EAF3.toInt())
+            subtitle.textSize = 20f
+            subtitle.gravity = Gravity.CENTER
+            subtitle.maxLines = 2
+            subtitle.ellipsize = TextUtils.TruncateAt.END
+            root.addView(
+                subtitle,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+            )
+
+            val eq = PhoneEqView(c, accent)
+            root.addView(
+                eq,
+                LinearLayout.LayoutParams(dp(252), dp(76)).apply {
+                    topMargin = dp(28)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+            )
+
+            val back = Button(c)
+            back.text = "Torna"
+            back.textSize = 24f
+            back.typeface = Typeface.DEFAULT_BOLD
+            back.setTextColor(0xFF0B0F14.toInt())
+            back.isAllCaps = false
+            back.minimumWidth = dp(260)
+            back.minimumHeight = dp(68)
+            back.setPadding(dp(56), dp(16), dp(56), dp(16))
+            back.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 40 * c.resources.displayMetrics.density
-                setColor(0xE61B2432.toInt())
-                setStroke(2, Color.WHITE)
+                cornerRadius = dp(36).toFloat()
+                setColor(accent)
             }
-            tv.setOnClickListener {
+            back.setOnClickListener {
                 manualOverride = false
                 finishClaimer("tasto Torna")
             }
+            root.addView(
+                back,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(30)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+            )
+
+            val paused = TextView(c)
+            paused.setTextColor(0xFFC9D2E0.toInt())
+            paused.textSize = 15f
+            paused.gravity = Gravity.CENTER
+            paused.maxLines = 1
+            paused.ellipsize = TextUtils.TruncateAt.END
+            root.addView(
+                paused,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(26) }
+            )
+
+            overlayTitle = title
+            overlaySubtitle = subtitle
+            overlayPaused = paused
+            overlayEq = eq
+            updateOverlayTexts()
+
             val type = if (Build.VERSION.SDK_INT >= 26)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else
                 @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
             )
-            params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            params.y = (28 * c.resources.displayMetrics.density).toInt()
+            params.gravity = Gravity.TOP or Gravity.START
             (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
-                .addView(tv, params)
-            pill = tv
+                .addView(root, params)
+            overlayRoot = root
+            eq.start()
         } catch (e: Exception) {
-            pill = null
+            // Diagnostica onesta: l'overlay non è comparso, si vede l'app
+            // Bluetooth; il ritorno automatico a fine audio resta attivo.
+            overlayEq?.stop()
+            overlayRoot = null
+            overlayTitle = null
+            overlaySubtitle = null
+            overlayPaused = null
+            overlayEq = null
+            saveError(
+                "Overlay messaggio vocale non mostrato: l'autoradio ha " +
+                    "bloccato la finestra sopra le app (" +
+                    e.javaClass.simpleName + "). Durante il vocale si vede " +
+                    "l'app Bluetooth e il tasto Torna non è disponibile, ma " +
+                    "il ritorno automatico a fine audio resta attivo."
+            )
+            onChanged?.invoke()
         }
     }
 
-    private fun hidePill() {
-        val tv = pill ?: return
-        pill = null
+    /**
+     * Testi dell'overlay dai metadati della sessione media Bluetooth (se
+     * l'accesso alle notifiche li rende disponibili), altrimenti testo
+     * generico onesto. In basso, la traccia locale in pausa se c'è.
+     */
+    private fun updateOverlayTexts() {
+        val titleView = overlayTitle ?: return
+        val subtitleView = overlaySubtitle ?: return
+        var btTitle: String? = null
+        var btArtist: String? = null
+        // Prima la sessione in riproduzione con un titolo, poi una qualsiasi.
+        for (pass in 0..1) {
+            for (mc in mediaControllers) {
+                if (pass == 0 &&
+                    mc.playbackState?.state != PlaybackState.STATE_PLAYING
+                ) {
+                    continue
+                }
+                val md = try {
+                    mc.metadata
+                } catch (e: Exception) {
+                    null
+                } ?: continue
+                var t = md.getString(MediaMetadata.METADATA_KEY_TITLE)?.trim()
+                if (t.isNullOrEmpty()) {
+                    t = md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.trim()
+                }
+                if (!t.isNullOrEmpty()) {
+                    btTitle = t
+                    btArtist = md.getString(MediaMetadata.METADATA_KEY_ARTIST)?.trim()
+                    break
+                }
+            }
+            if (btTitle != null) break
+        }
+        val shownTitle = btTitle
+        if (shownTitle != null) {
+            titleView.text = shownTitle
+            val shownArtist = btArtist
+            subtitleView.text =
+                if (!shownArtist.isNullOrEmpty() && shownArtist != shownTitle) {
+                    shownArtist
+                } else {
+                    "Audio telefono"
+                }
+        } else {
+            titleView.text = "Messaggio vocale in riproduzione"
+            subtitleView.text = "Audio telefono"
+        }
+        val pausedView = overlayPaused
+        if (pausedView != null) {
+            var local: String? = null
+            if (wasLocalPlaying) {
+                local = try {
+                    hooks?.localTitle()?.trim()
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            val shownLocal = local
+            if (!shownLocal.isNullOrEmpty()) {
+                pausedView.text = "In pausa: " + shownLocal
+                pausedView.visibility = View.VISIBLE
+            } else {
+                pausedView.text = ""
+                pausedView.visibility = View.GONE
+            }
+        }
+    }
+
+    /**
+     * Rimuove l'overlay e ferma l'animazione. Chiamata in tutti i punti in
+     * cui prima si rimuoveva la pillola (fine audio/ritorno automatico,
+     * ritorno manuale, interruttore spento) più chiamata in corso e chiusura
+     * da seguace: non deve mai restare appeso sopra le altre schermate.
+     */
+    private fun hideOverlay() {
+        val root = overlayRoot ?: return
+        overlayRoot = null
+        overlayTitle = null
+        overlaySubtitle = null
+        overlayPaused = null
+        overlayEq?.stop()
+        overlayEq = null
         try {
             (appCtx?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
-                ?.removeView(tv)
+                ?.removeView(root)
         } catch (e: Exception) {
         }
     }
@@ -1216,7 +1458,7 @@ object AudioTelefono {
             switchedAt = System.currentTimeMillis()
             saveSwitch("richiesta apertura sorgente Bluetooth «$label» ($pkg)")
             clearError()
-            showPill()
+            showOverlay()
         } catch (e: Exception) {
             switched = false
             saveSwitch("apertura sorgente Bluetooth «$label» ($pkg) non riuscita")
@@ -1341,6 +1583,18 @@ object AudioTelefono {
         prefs?.getString(KEY_SWITCH, null)?.let { sb.append("\nUltimo passaggio: ").append(it) }
         prefs?.getString(KEY_RETURN, null)?.let { sb.append("\nUltimo ritorno: ").append(it) }
         prefs?.getString(KEY_VOLUME, null)?.let { sb.append("\nVolume: ").append(it) }
+        val overlayOk = appCtx?.let {
+            Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(it)
+        } ?: false
+        sb.append(
+            if (overlayOk) {
+                "\nOverlay messaggio vocale: attivo (permesso concesso)."
+            } else {
+                "\nOverlay messaggio vocale: non attivo, manca il permesso " +
+                    "«Visualizza sopra altre app»: durante il vocale si vede " +
+                    "l'app Bluetooth dell'autoradio. Concedilo col pulsante qui sotto."
+            }
+        )
         sb.append(
             "\nSe il livello qui sopra risulta alzato ma il vocale resta " +
                 "basso, il calo è nel guadagno della sorgente Bluetooth " +
@@ -1438,4 +1692,66 @@ object AudioTelefono {
     private const val KEY_VOL_SAVED = "audioTelefonoVolSaved"
     private const val KEY_VOL_APPLIED = "audioTelefonoVolApplied"
     private const val KEY_VOL_MUTED = "audioTelefonoVolMuted"
+}
+
+/**
+ * Barre equalizzatore dell'overlay messaggio vocale, nello stile dell'EqView
+ * della schermata principale: 7 barre arrotondate animate con un semplice
+ * postDelayed ogni 120 ms, solo mentre l'overlay è visibile. stop() è
+ * garantita alla rimozione dell'overlay e in onDetachedFromWindow.
+ */
+private class PhoneEqView(context: Context, barColor: Int) : View(context) {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = barColor
+        style = Paint.Style.FILL
+    }
+    private var running = false
+    private var phase = 0
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!running) return
+            phase++
+            if (phase > 10000) phase = 0
+            invalidate()
+            postDelayed(this, 120L)
+        }
+    }
+
+    fun start() {
+        if (running) return
+        running = true
+        postDelayed(tick, 120L)
+    }
+
+    fun stop() {
+        running = false
+        removeCallbacks(tick)
+    }
+
+    override fun onDetachedFromWindow() {
+        stop()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val bars = 7
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val slot = w / bars
+        val barW = slot * 0.55f
+        for (i in 0 until bars) {
+            val wave = Math.abs(Math.sin(phase * 0.55 + i * 0.9))
+            val level = 0.18 + 0.82 * wave
+            val barH = (h * level).toFloat()
+            val left = i * slot + (slot - barW) / 2f
+            val top = (h - barH) / 2f
+            canvas.drawRoundRect(
+                left, top, left + barW, top + barH, barW / 2f, barW / 2f, paint
+            )
+        }
+    }
 }

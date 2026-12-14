@@ -267,6 +267,32 @@
             android:visibility="gone" />
 
         <TextView
+            android:id="@+id/overlayTelefonoStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:lineSpacingExtra="4dp"
+            android:text="Overlay messaggio vocale: durante il vocale CarPlayer copre l'app Bluetooth dell'autoradio con una schermata grande (titolo o «Messaggio vocale in riproduzione», animazione e tasto Torna). Serve il permesso «Visualizza sopra altre app»."
+            android:textColor="@color/text_soft"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnOverlayTelefono"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:minHeight="56dp"
+            android:gravity="center_vertical"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:paddingEnd="16dp"
+            android:text="○  Consenti overlay"
+            android:textColor="@color/accent"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
