@@ -143,6 +143,8 @@ class PlaybackService : Service() {
     /** Volume abbassato mentre un'altra app (WhatsApp, navigatore, chiamata) sta suonando. */
     private var ducked = false
     private var duckToken = 0
+    /** Volume locale al 12% durante l'audio telefono (oltre alla pausa). */
+    private var btDucked = false
     /** Musica messa in pausa per l'audio del telefono (vocale Bluetooth). */
     private var pausedByBtAudio = false
     /** Pausa/ripresa comandate da AudioTelefono, non dall'utente. */
@@ -241,6 +243,10 @@ class PlaybackService : Service() {
             override fun localPlaying(): Boolean = playing
             override fun pauseLocal(): Boolean = pauseForBtAudio()
             override fun resumeLocal() = resumeFromBtAudio()
+            override fun setLocalDuck(on: Boolean) {
+                btDucked = on
+                applyVolume()
+            }
             override fun bringToFront() = openPlayer()
         })
     }
@@ -871,7 +877,11 @@ class PlaybackService : Service() {
         }
     }
 
-    private fun volumeNow(): Float = if (ducked) DUCK_VOLUME else 1f
+    private fun volumeNow(): Float = when {
+        btDucked -> BT_DUCK_VOLUME
+        ducked -> DUCK_VOLUME
+        else -> 1f
+    }
 
     private fun applyVolume() {
         engine?.setVolume(volumeNow())
@@ -1043,6 +1053,7 @@ class PlaybackService : Service() {
 
         /** Volume della musica mentre parla un'altra fonte (WhatsApp, navigatore…). */
         private const val DUCK_VOLUME = 0.18f
+        private const val BT_DUCK_VOLUME = 0.12f
         /** Attesa prima di rialzare, così i suoni brevi non fanno "pompare" il volume. */
         private const val DUCK_HOLD_MS = 900L
     }

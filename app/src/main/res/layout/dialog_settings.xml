@@ -243,7 +243,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Quando il telefono riproduce un vocale o audio Bluetooth, l'autoradio passa da sola alla sorgente Bluetooth e poi torna indietro."
+            android:text="Quando il telefono riproduce un vocale o audio Bluetooth, l'autoradio passa da sola alla sorgente Bluetooth e poi torna indietro. Durante il vocale la traccia locale si abbassa e il volume Bluetooth si alza, poi tutto torna com'era."
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 

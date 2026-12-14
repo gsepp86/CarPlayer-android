@@ -11,8 +11,8 @@ android {
         applicationId = "com.carplayer.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 38
-        versionName = "3.17"
+        versionCode = 39
+        versionName = "3.18"
     }
 
     signingConfigs {

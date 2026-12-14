@@ -45,12 +45,26 @@ import java.util.Locale
  * (file locali), il vocale resta muto.
  *
  * Cosa fa: rileva l'inizio della riproduzione audio A2DP dal telefono (non la
- * semplice connessione), mette in pausa la musica locale se stava suonando,
- * apre l'app/sorgente Bluetooth audio di sistema individuata a runtime e, a
- * fine audio (2,5 s di silenzio), torna indietro e riprende la musica locale
- * solo se era in corso prima. Se l'utente torna a mano o agisce sui comandi
- * durante il vocale, non gli si forza né il ritorno né la ripresa. Con una
- * chiamata HFP attiva non si commuta.
+ * semplice connessione), abbassa la musica locale al 12% e la mette in pausa
+ * se stava suonando, apre l'app/sorgente Bluetooth audio di sistema
+ * individuata a runtime e, a fine audio (2,5 s di silenzio), torna indietro
+ * e riprende la musica locale solo se era in corso prima. Se l'utente torna
+ * a mano o agisce sui comandi durante il vocale, non gli si forza né il
+ * ritorno né la ripresa. Con una chiamata HFP attiva non si commuta.
+ *
+ * Volume: aprendo la sorgente Bluetooth il volume generale cala molto
+ * (guadagno di sorgente del firmware / ducking dell'app Bluetooth: questo
+ * codice non abbassa mai il volume di sistema). Solo l'app proprietaria del
+ * claim alza STREAM_MUSIC all'85% del massimo durante l'audio telefono,
+ * salvando il livello precedente (anche su disco, per ripristinarlo se l'app
+ * viene chiusa a metà) e ripristinandolo esattamente a fine audio, al
+ * ritorno manuale, allo spegnimento dell'interruttore o se parte una
+ * chiamata. Nei primi 2,5 s, se il firmware riabbassa il volume dopo
+ * l'apertura della sorgente, il livello viene riapplicato; dopo, un cambio
+ * di volume è considerato manuale e non viene contrastato né annullato al
+ * ripristino. La diagnostica mostra prima/durante/dopo: se il livello
+ * Android risulta alzato ma il suono resta basso, il calo è nel guadagno
+ * MCU/firmware, che un'app normale non può comandare.
  *
  * Segnali di rilevamento (niente polling pesante, niente permessi di sistema):
  *  1. broadcast A2DP_SINK PLAYING_STATE_CHANGED (stato 10 = in riproduzione,
@@ -107,6 +121,9 @@ object AudioTelefono {
         /** Riprende la musica locale solo se era stata messa in pausa da noi. */
         fun resumeLocal()
 
+        /** Abbassa (12%) o rialza il volume del player locale durante il vocale. */
+        fun setLocalDuck(on: Boolean)
+
         /** Riporta questa app in primo piano. */
         fun bringToFront()
     }
@@ -143,6 +160,15 @@ object AudioTelefono {
     private var wasLocalPlaying = false
     private var manualOverride = false
 
+    // gestione volume durante l'audio telefono (solo proprietario del claim)
+    private var volumeApplied = false
+    private var savedVolume = -1
+    private var appliedVolume = -1
+    private var volumeMax = 0
+    private var wasMuted = false
+    private var volumeAppliedAt = 0L
+    private var manualVolumeAdopted = false
+
     // proxy A2DP_SINK (profilo nascosto, via reflection come per HFP)
     private var a2dpProxy: Any? = null
     private val profileA2dpSink = profileConst("A2DP_SINK", 11)
@@ -175,6 +201,7 @@ object AudioTelefono {
         started = true
         appCtx = ctx.applicationContext
         prefs = appCtx!!.getSharedPreferences("audio_telefono", Context.MODE_PRIVATE)
+        restorePendingVolumeOnInit()
         registerReceiver()
         requestA2dpProxy()
         setupMediaSessions()
@@ -209,6 +236,8 @@ object AudioTelefono {
             // avviene a sessione chiusa): niente ritorno né ripresa forzati.
             if (System.currentTimeMillis() - switchedAt > MANUAL_GUARD_MS || !switched) {
                 manualOverride = true
+                restorePhoneVolume("ritorno manuale")
+                hooks?.setLocalDuck(false)
                 hidePill()
                 saveEvent("ritorno manuale durante l'audio telefono: niente ripresa automatica")
             }
@@ -220,6 +249,9 @@ object AudioTelefono {
         if (role != Role.NONE && phonePlaying) {
             manualOverride = true
             wasLocalPlaying = false
+            // L'utente ha ripreso il controllo: volumi di nuovo suoi.
+            restorePhoneVolume("comando manuale")
+            hooks?.setLocalDuck(false)
         }
     }
 
@@ -264,6 +296,9 @@ object AudioTelefono {
         } else {
             // Spegnimento durante una sessione: smetto di gestire senza
             // forzare ritorno/ripresa; l'altra app chiude da sola al silenzio.
+            // Il volume però va ripristinato subito, è una nostra modifica.
+            restorePhoneVolume("interruttore spento")
+            hooks?.setLocalDuck(false)
             if (role == Role.CLAIMER) sendBroadcast("release")
             hidePill()
             cancelTimers()
@@ -679,6 +714,17 @@ object AudioTelefono {
     private val heartbeat = object : Runnable {
         override fun run() {
             if (role == Role.CLAIMER && phonePlaying) {
+                if (volumeApplied && callActive()) {
+                    // Chiamata partita durante il vocale: volume subito a
+                    // posto e niente ripresa locale sopra la chiamata.
+                    restorePhoneVolume("chiamata in corso")
+                    hooks?.setLocalDuck(false)
+                    manualOverride = true
+                    wasLocalPlaying = false
+                    saveEvent("chiamata in corso durante l'audio telefono: volume ripristinato")
+                } else {
+                    checkManualVolume()
+                }
                 sendBroadcast("claim")
                 ui.postDelayed(this, HEARTBEAT_MS)
             }
@@ -733,9 +779,12 @@ object AudioTelefono {
         myClaimForeground = foreground
         manualOverride = false
         switched = false
-        // Prima la pausa locale (solo se stava suonando), poi il passaggio.
+        // Prima duck + pausa locale (solo se stava suonando), poi volume
+        // telefono alzato e passaggio alla sorgente Bluetooth.
+        hooks?.setLocalDuck(true)
         wasLocalPlaying = hooks?.pauseLocal() == true
         sendBroadcast("claim")
+        applyPhoneVolume()
         ui.postDelayed(heartbeat, HEARTBEAT_MS)
         switchToBtSource()
         onChanged?.invoke()
@@ -788,8 +837,9 @@ object AudioTelefono {
         phonePlaying = true
         manualOverride = false
         switched = false
-        // La pausa locale resta responsabilità di CarPlayer anche se il
-        // cambio sorgente lo fa l'altra app.
+        // Duck + pausa locale restano responsabilità di CarPlayer anche se
+        // il cambio sorgente e il volume li gestisce l'altra app.
+        hooks?.setLocalDuck(true)
         wasLocalPlaying = hooks?.pauseLocal() == true
         saveEvent("passaggio gestito da " + appLabel(owner) +
             if (wasLocalPlaying) "; musica locale messa in pausa" else "")
@@ -798,6 +848,8 @@ object AudioTelefono {
     private fun finishClaimer(reason: String) {
         val doReturn = switched && !manualOverride
         val doResume = wasLocalPlaying && !manualOverride
+        restorePhoneVolume(reason)
+        hooks?.setLocalDuck(false)
         hidePill()
         cancelTimers()
         role = Role.NONE
@@ -830,6 +882,7 @@ object AudioTelefono {
 
     private fun finishFollower(reason: String) {
         val doResume = wasLocalPlaying && !manualOverride
+        hooks?.setLocalDuck(false)
         cancelTimers()
         role = Role.NONE
         switched = false
@@ -868,6 +921,202 @@ object AudioTelefono {
             } catch (e: Exception) {
             }
         }
+    }
+
+    // ------------------------------------------------------------ volume telefono
+
+    private fun audioManager(): AudioManager? = try {
+        appCtx?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Alza STREAM_MUSIC all'85% del massimo (mai abbassarlo sotto il livello
+     * scelto dall'utente) per compensare il calo di guadagno della sorgente
+     * Bluetooth. Solo il proprietario del claim chiama questa funzione.
+     */
+    private fun applyPhoneVolume() {
+        if (volumeApplied) return // vocali consecutivi: niente oscillazioni
+        val am = audioManager() ?: return
+        try {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max <= 0) return
+            val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val target = maxOf(current, (max * VOLUME_PERCENT + 99) / 100)
+            savedVolume = current
+            volumeMax = max
+            @Suppress("DEPRECATION")
+            wasMuted = try {
+                am.isStreamMute(AudioManager.STREAM_MUSIC)
+            } catch (e: Exception) {
+                false
+            }
+            manualVolumeAdopted = false
+            volumeAppliedAt = SystemClock.elapsedRealtime()
+            // Salvataggio su disco PRIMA di toccare il volume: se l'app viene
+            // chiusa a metà vocale, al prossimo avvio si ripristina.
+            prefs?.edit()
+                ?.putInt(KEY_VOL_SAVED, savedVolume)
+                ?.putInt(KEY_VOL_APPLIED, target)
+                ?.putBoolean(KEY_VOL_MUTED, wasMuted)
+                ?.apply()
+            if (wasMuted) {
+                @Suppress("DEPRECATION")
+                am.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0
+                )
+            }
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+            appliedVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            volumeApplied = true
+            saveVolumeDiag(
+                "prima $savedVolume/$max, durante l'audio telefono " +
+                    "$appliedVolume/$max (richiesto $target/$max)" +
+                    if (appliedVolume < target) {
+                        ": l'autoradio ha tenuto un livello più basso di " +
+                            "quello richiesto"
+                    } else {
+                        ""
+                    }
+            )
+            // Il firmware può riabbassare il volume appena la sorgente
+            // Bluetooth si apre: riapplico nei primi istanti (vedi guard).
+            ui.removeCallbacks(volumeGuard)
+            ui.postDelayed(volumeGuard, VOLUME_GUARD_MS)
+            ui.postDelayed(volumeGuard, VOLUME_SETTLE_MS)
+        } catch (e: Exception) {
+            volumeApplied = false
+            saveVolumeDiag("gestione volume non riuscita: " + e.javaClass.simpleName)
+        }
+    }
+
+    private val volumeGuard = object : Runnable {
+        override fun run() {
+            if (!volumeApplied || manualVolumeAdopted) return
+            val am = audioManager() ?: return
+            try {
+                val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (current == appliedVolume) return
+                val elapsed = SystemClock.elapsedRealtime() - volumeAppliedAt
+                if (elapsed <= VOLUME_SETTLE_MS && current < appliedVolume) {
+                    // Calo del firmware subito dopo l'apertura sorgente:
+                    // riapplico il livello una volta, senza inseguirlo oltre.
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, appliedVolume, 0)
+                    val readback = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    saveVolumeDiag(
+                        "il volume era calato a $current/$volumeMax aprendo " +
+                            "la sorgente Bluetooth, riapplicato " +
+                            "$readback/$volumeMax (prima $savedVolume/$volumeMax)"
+                    )
+                    appliedVolume = readback
+                } else {
+                    adoptManualVolume(current)
+                }
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Cambio volume a mano durante il vocale: lo adotto, non lo contrasto. */
+    private fun checkManualVolume() {
+        if (!volumeApplied || manualVolumeAdopted) return
+        if (SystemClock.elapsedRealtime() - volumeAppliedAt <= VOLUME_SETTLE_MS) return
+        val am = audioManager() ?: return
+        try {
+            val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            if (current != appliedVolume) adoptManualVolume(current)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun adoptManualVolume(current: Int) {
+        manualVolumeAdopted = true
+        savedVolume = current
+        appliedVolume = current
+        prefs?.edit()?.putInt(KEY_VOL_SAVED, current)
+            ?.putInt(KEY_VOL_APPLIED, current)?.apply()
+        saveVolumeDiag(
+            "volume cambiato a mano durante l'audio telefono: lasciato a " +
+                "$current/$volumeMax, non viene contrastato né annullato"
+        )
+        onChanged?.invoke()
+    }
+
+    /** Ripristina esattamente il volume precedente (se non cambiato a mano). */
+    private fun restorePhoneVolume(reason: String) {
+        ui.removeCallbacks(volumeGuard)
+        if (!volumeApplied) return
+        volumeApplied = false
+        val am = audioManager()
+        try {
+            if (am != null && savedVolume >= 0) {
+                val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val settled = SystemClock.elapsedRealtime() - volumeAppliedAt >
+                    VOLUME_SETTLE_MS
+                if (!manualVolumeAdopted && settled && current != appliedVolume) {
+                    // Cambiato a mano e non ancora rilevato: resta il suo.
+                    saveVolumeDiag(
+                        "volume lasciato a $current/$volumeMax " +
+                            "(cambiato a mano durante l'audio telefono)"
+                    )
+                } else {
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, savedVolume, 0)
+                    if (wasMuted) {
+                        @Suppress("DEPRECATION")
+                        am.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0
+                        )
+                    }
+                    val readback = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    saveVolumeDiag(
+                        "volume ripristinato a $readback/$volumeMax " +
+                            "(era $savedVolume/$volumeMax prima del vocale, " +
+                            "durante $appliedVolume/$volumeMax; $reason)"
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            saveVolumeDiag("ripristino volume non riuscito: " + e.javaClass.simpleName)
+        }
+        savedVolume = -1
+        appliedVolume = -1
+        manualVolumeAdopted = false
+        wasMuted = false
+        prefs?.edit()?.remove(KEY_VOL_SAVED)?.remove(KEY_VOL_APPLIED)
+            ?.remove(KEY_VOL_MUTED)?.apply()
+    }
+
+    /** App chiusa/sospesa a metà vocale: al riavvio il volume torna a posto. */
+    private fun restorePendingVolumeOnInit() {
+        val p = prefs ?: return
+        if (!p.contains(KEY_VOL_SAVED)) return
+        val saved = p.getInt(KEY_VOL_SAVED, -1)
+        val muted = p.getBoolean(KEY_VOL_MUTED, false)
+        p.edit().remove(KEY_VOL_SAVED).remove(KEY_VOL_APPLIED)
+            .remove(KEY_VOL_MUTED).apply()
+        val am = audioManager() ?: return
+        try {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (saved in 0..max) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, saved, 0)
+                if (muted) {
+                    @Suppress("DEPRECATION")
+                    am.adjustStreamVolume(
+                        AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0
+                    )
+                }
+                saveVolumeDiag(
+                    "volume ripristinato all'avvio a $saved/$max " +
+                        "(app chiusa durante un audio telefono)"
+                )
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun saveVolumeDiag(text: String) {
+        prefs?.edit()?.putString(KEY_VOLUME, nowLabel() + " — " + text)?.apply()
     }
 
     // ------------------------------------------------------------- pillola Torna
@@ -1091,6 +1340,14 @@ object AudioTelefono {
         prefs?.getString(KEY_EVENT, null)?.let { sb.append("\nUltimo evento: ").append(it) }
         prefs?.getString(KEY_SWITCH, null)?.let { sb.append("\nUltimo passaggio: ").append(it) }
         prefs?.getString(KEY_RETURN, null)?.let { sb.append("\nUltimo ritorno: ").append(it) }
+        prefs?.getString(KEY_VOLUME, null)?.let { sb.append("\nVolume: ").append(it) }
+        sb.append(
+            "\nSe il livello qui sopra risulta alzato ma il vocale resta " +
+                "basso, il calo è nel guadagno della sorgente Bluetooth " +
+                "dell'autoradio (firmware/MCU), che un'app normale non può " +
+                "comandare: in quel caso alza il volume della sorgente " +
+                "Bluetooth dalle impostazioni audio dell'autoradio, se c'è."
+        )
         if (prefs?.getBoolean(KEY_MEDIA_SIGNAL, true) == false) {
             sb.append(
                 "\nSegnale sessioni media non disponibile (manca l'accesso " +
@@ -1137,6 +1394,9 @@ object AudioTelefono {
     private const val SAFETY_STOP_GUARD_MS = 6000L
     private const val RESUME_DELAY_MS = 350L
     private const val MANUAL_GUARD_MS = 1200L
+    private const val VOLUME_PERCENT = 85
+    private const val VOLUME_GUARD_MS = 700L
+    private const val VOLUME_SETTLE_MS = 2500L
 
     private const val STATE_PLAYING = 10
     private const val STATE_NOT_PLAYING = 11
@@ -1174,4 +1434,8 @@ object AudioTelefono {
     private const val KEY_BT_PACKAGE = "audioTelefonoBtPackage"
     private const val KEY_BT_LABEL = "audioTelefonoBtLabel"
     private const val KEY_MEDIA_SIGNAL = "audioTelefonoMediaSignal"
+    private const val KEY_VOLUME = "audioTelefonoVolume"
+    private const val KEY_VOL_SAVED = "audioTelefonoVolSaved"
+    private const val KEY_VOL_APPLIED = "audioTelefonoVolApplied"
+    private const val KEY_VOL_MUTED = "audioTelefonoVolMuted"
 }
