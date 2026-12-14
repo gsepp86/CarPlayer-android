@@ -727,7 +727,7 @@ object AudioTelefono {
     private fun claimNow() {
         if (role == Role.CLAIMER || role == Role.FOLLOWER) return
         role = Role.CLAIMER
-        claimerOwner = appCtx?.packageName ?: 
+        claimerOwner = appCtx?.packageName ?: ""
         myClaimForeground = foreground
         manualOverride = false
         switched = false
@@ -1125,53 +1125,51 @@ object AudioTelefono {
         prefs?.edit()?.remove(KEY_DIAG)?.apply()
     }
 
-    companion object {
-        private const val REQ_BT = 7102
-        private const val SILENCE_MS = 2500L
-        private const val GRACE_MS = 2500L
-        private const val HEARTBEAT_MS = 12000L
-        private const val CLAIM_TTL_MS = 30000L
-        private const val CLAIM_WAIT_BG_MS = 1400L
-        private const val SAFETY_MS = 3000L
-        private const val SAFETY_STOP_GUARD_MS = 6000L
-        private const val RESUME_DELAY_MS = 350L
-        private const val MANUAL_GUARD_MS = 1200L
+    private const val REQ_BT = 7102
+    private const val SILENCE_MS = 2500L
+    private const val GRACE_MS = 2500L
+    private const val HEARTBEAT_MS = 12000L
+    private const val CLAIM_TTL_MS = 30000L
+    private const val CLAIM_WAIT_BG_MS = 1400L
+    private const val SAFETY_MS = 3000L
+    private const val SAFETY_STOP_GUARD_MS = 6000L
+    private const val RESUME_DELAY_MS = 350L
+    private const val MANUAL_GUARD_MS = 1200L
 
-        private const val STATE_PLAYING = 10
-        private const val STATE_NOT_PLAYING = 11
+    private const val STATE_PLAYING = 10
+    private const val STATE_NOT_PLAYING = 11
 
-        // Protocollo anti-conflitto, identico in CarPlayer e CarLauncherCP.
-        private const val ACTION_CLAIM = "com.cp.btaudio.CLAIM"
-        private val KNOWN_PACKAGES = listOf("com.carplayer.app", "com.carlaunchercp")
+    // Protocollo anti-conflitto, identico in CarPlayer e CarLauncherCP.
+    private const val ACTION_CLAIM = "com.cp.btaudio.CLAIM"
+    private val KNOWN_PACKAGES = listOf("com.carplayer.app", "com.carlaunchercp")
 
-        private const val ACTION_A2DP_SINK_PLAYING =
-            "android.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED"
-        private const val ACTION_A2DP_PLAYING =
-            "android.bluetooth.a2dp.profile.action.PLAYING_STATE_CHANGED"
-        private const val ACTION_A2DP_SINK_CONN =
-            "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
-        private const val ACTION_AVRCP_PLAYBACK =
-            "android.bluetooth.avrcp-controller.profile.action.PLAYBACK_STATE_CHANGED"
-        private const val EXTRA_AVRCP_STATE =
-            "android.bluetooth.avrcp-controller.profile.extra.PLAYBACK_STATE"
+    private const val ACTION_A2DP_SINK_PLAYING =
+        "android.bluetooth.a2dp-sink.profile.action.PLAYING_STATE_CHANGED"
+    private const val ACTION_A2DP_PLAYING =
+        "android.bluetooth.a2dp.profile.action.PLAYING_STATE_CHANGED"
+    private const val ACTION_A2DP_SINK_CONN =
+        "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED"
+    private const val ACTION_AVRCP_PLAYBACK =
+        "android.bluetooth.avrcp-controller.profile.action.PLAYBACK_STATE_CHANGED"
+    private const val EXTRA_AVRCP_STATE =
+        "android.bluetooth.avrcp-controller.profile.extra.PLAYBACK_STATE"
 
-        /** Pacchetti Bluetooth noti delle autoradio Android (SYU/FYT, MTC, TS…). */
-        private val KNOWN_BT_PACKAGES = listOf(
-            "com.syu.bt", "com.syu.bluetooth", "com.microntek.bluetooth",
-            "com.mtc.bluetooth", "com.ts.bluetooth", "com.topway.bluetooth",
-            "com.autochips.bluetooth", "com.spd.bluetooth", "com.nwd.bluetooth",
-            "com.hzbhd.bluetooth", "com.fyt.bluetooth", "com.car.bluetooth",
-            "com.bluetooth.music", "com.bt.music", "com.android.bluetooth"
-        )
+    /** Pacchetti Bluetooth noti delle autoradio Android (SYU/FYT, MTC, TS…). */
+    private val KNOWN_BT_PACKAGES = listOf(
+        "com.syu.bt", "com.syu.bluetooth", "com.microntek.bluetooth",
+        "com.mtc.bluetooth", "com.ts.bluetooth", "com.topway.bluetooth",
+        "com.autochips.bluetooth", "com.spd.bluetooth", "com.nwd.bluetooth",
+        "com.hzbhd.bluetooth", "com.fyt.bluetooth", "com.car.bluetooth",
+        "com.bluetooth.music", "com.bt.music", "com.android.bluetooth"
+    )
 
-        private const val KEY_ENABLED = "audioTelefono"
-        private const val KEY_ASKED_PERM = "audioTelefonoPermAsked"
-        private const val KEY_EVENT = "audioTelefonoEvent"
-        private const val KEY_SWITCH = "audioTelefonoSwitch"
-        private const val KEY_RETURN = "audioTelefonoReturn"
-        private const val KEY_DIAG = "audioTelefonoDiag"
-        private const val KEY_BT_PACKAGE = "audioTelefonoBtPackage"
-        private const val KEY_BT_LABEL = "audioTelefonoBtLabel"
-        private const val KEY_MEDIA_SIGNAL = "audioTelefonoMediaSignal"
-    }
+    private const val KEY_ENABLED = "audioTelefono"
+    private const val KEY_ASKED_PERM = "audioTelefonoPermAsked"
+    private const val KEY_EVENT = "audioTelefonoEvent"
+    private const val KEY_SWITCH = "audioTelefonoSwitch"
+    private const val KEY_RETURN = "audioTelefonoReturn"
+    private const val KEY_DIAG = "audioTelefonoDiag"
+    private const val KEY_BT_PACKAGE = "audioTelefonoBtPackage"
+    private const val KEY_BT_LABEL = "audioTelefonoBtLabel"
+    private const val KEY_MEDIA_SIGNAL = "audioTelefonoMediaSignal"
 }
