@@ -304,11 +304,13 @@ object AudioTelefono {
         return true
     }
 
-    private fun appName(): String = try {
+    private fun appName(): String {
         val c = appCtx ?: return "questa app"
-        c.applicationInfo.loadLabel(c.packageManager).toString()
-    } catch (e: Exception) {
-        "questa app"
+        return try {
+            c.applicationInfo.loadLabel(c.packageManager).toString()
+        } catch (e: Exception) {
+            "questa app"
+        }
     }
 
     private fun hasBtPermission(): Boolean {
