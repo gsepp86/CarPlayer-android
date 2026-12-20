@@ -1,5 +1,11 @@
 # CarPlayer
 
+## Anteprima
+
+![CarPlayer su autoradio Android](preview/anteprima-orizzontale.png)
+
+![Interfaccia di CarPlayer](preview/anteprima-app.png)
+
 Lettore musicale per autoradio Android (e telefoni). L'audio passa da un motore PCM diretto con ripiego su ExoPlayer (AndroidX Media3).
 
 ## Cosa fa
