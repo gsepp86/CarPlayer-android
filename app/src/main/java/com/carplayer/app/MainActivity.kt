@@ -115,6 +115,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var disc: DiscView
     private lateinit var tvTitle: TextView
     private lateinit var tvArtist: TextView
+    private lateinit var tvQueueInfo: TextView
     private lateinit var tvPos: TextView
     private lateinit var tvDur: TextView
     private lateinit var tvEmpty: TextView
@@ -132,6 +133,17 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var telefonoBt: TelefonoBluetoothManager
     /** Ridipinge la sezione Telefono Bluetooth se le impostazioni sono aperte. */
     private var settingsRepaint: (() -> Unit)? = null
+    /** Ultimo valore HFP visto: riapplico solo se la sincronizzazione lo cambia. */
+    private var lastSyncHfp: Boolean? = null
+    /** Valore condiviso cambiato in CarLauncherCP (o stato sincronizzazione). */
+    private val syncListener: () -> Unit = {
+        if (::telefonoBt.isInitialized) {
+            val now = telefonoBt.enabled
+            if (lastSyncHfp != null && now != lastSyncHfp) telefonoBt.onSyncedValue()
+            lastSyncHfp = now
+        }
+        settingsRepaint?.invoke()
+    }
     // avviso fine brano cercato: pannello non bloccante in basso
     private var searchPanel: LinearLayout? = null
     private var searchPanelTitle: TextView? = null
@@ -243,6 +255,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         disc = findViewById(R.id.disc)
         tvTitle = findViewById(R.id.tvTitle)
         tvArtist = findViewById(R.id.tvArtist)
+        tvQueueInfo = findViewById(R.id.tvQueueInfo)
         tvPos = findViewById(R.id.tvPos)
         tvDur = findViewById(R.id.tvDur)
         tvEmpty = findViewById(R.id.tvEmpty)
@@ -303,6 +316,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         findViewById<View>(R.id.btnNext).setOnClickListener { svc?.next() }
         findViewById<View>(R.id.btnPrev).setOnClickListener { svc?.prev() }
         btnShuffle.setOnClickListener { svc?.toggleShuffle(); render() }
+        tvQueueInfo.setOnClickListener { showQueueDetail() }
         btnRepeat.setOnClickListener { svc?.cycleRepeat(); render() }
         heart.setOnClickListener { toggleFavorite() }
         tabFavs.setOnClickListener { setView(true) }
@@ -322,6 +336,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
         AudioTelefono.init(this, "carplayer", null)
         AudioTelefono.onChanged = { settingsRepaint?.invoke() }
         AudioTelefono.attachActivity(this)
+        // Sincronizzazione con CarLauncherCP: se un interruttore condiviso
+        // cambia là, qui si allineano preferenza, effetto e impostazioni
+        // aperte. Riconciliazione subito e a ogni ritorno in primo piano,
+        // così un invio perso (app chiusa dall'autoradio) si recupera.
+        lastSyncHfp = telefonoBt.enabled
+        SincronizzazioneCP.addListener(syncListener)
+        SincronizzazioneCP.reconcileAsync(this)
         createSearchPanel()
         setupVolume()
         val dlFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
@@ -379,6 +400,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         ui.post(ticker)
         svc?.setUiVisible(true)
         if (::telefonoBt.isInitialized) telefonoBt.refresh()
+        SincronizzazioneCP.reconcileAsync(this)
         if (library.isNotEmpty()) loadLibrary() // aggiorna se hai aggiunto brani
         if (hasPermission()) ui.postDelayed({ maybeOfferOverlay() }, 1800)
     }
@@ -394,6 +416,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     override fun onDestroy() {
         // L'impostazione Telefono Bluetooth è persistente: alla chiusura non
         // si riattiva niente, si smettono solo ascolti e verifiche.
+        SincronizzazioneCP.removeListener(syncListener)
         if (::telefonoBt.isInitialized) telefonoBt.close()
         searchPanel?.let { (it.parent as? ViewGroup)?.removeView(it) }
         searchPanel = null
@@ -1218,6 +1241,96 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     // ---------------------------------------------------------------- interfaccia
 
+    /**
+     * Riga discreta sotto l'artista: cartella (o Preferiti) in esecuzione e
+     * quanti brani restano in coda, in modo onesto per ogni modalità:
+     * casuale non ha una coda prefissata (niente numero inventato), ripeti
+     * giro ricomincia, ripeti brano resta su questo, brano cercato torna al
+     * contesto precedente. Tocco sulla riga: dettaglio completo.
+     */
+    private fun queueContextName(s: PlaybackService): String {
+        val ctx = s.queueContext
+        if (ctx != null && ctx.name.isNotBlank()) return ctx.name
+        val t = s.current ?: return "cartella"
+        val label = Library.folderLabel(t.folder, rootPath())
+        return label.ifBlank { "cartella" }
+    }
+
+    private fun queueRemainingText(s: PlaybackService): String {
+        val n = s.queue.size
+        val remaining = (n - 1 - s.index).coerceAtLeast(0)
+        val ret = s.searchReturn
+        return when {
+            s.repeat == 2 -> "ripete questo brano"
+            ret != null -> "poi torna a " + ret.context.name
+            s.shuffle && n > 1 -> "casuale · $n brani"
+            s.repeat == 1 && remaining == 0 -> "ultimo del giro, poi ricomincia"
+            s.repeat == 1 -> "ancora $remaining in questo giro"
+            remaining == 0 -> "ultimo brano"
+            remaining == 1 -> "ancora 1 brano"
+            else -> "ancora $remaining brani"
+        }
+    }
+
+    private fun queueInfoShort(s: PlaybackService): String {
+        if (s.current == null) return ""
+        val icon = if (s.queueContext?.isFavs == true) "♥" else "📁"
+        var name = queueContextName(s)
+        if (name.length > 30) name = name.take(29).trimEnd() + "…"
+        return "$icon $name · " + queueRemainingText(s)
+    }
+
+    /** Dettaglio al tocco sulla riga cartella/coda. */
+    private fun showQueueDetail() {
+        val s = svc ?: return
+        val t = s.current ?: return
+        val ctx = s.queueContext
+        val name = queueContextName(s)
+        val sb = StringBuilder()
+        if (ctx?.isFavs == true) {
+            sb.append("In esecuzione dai Preferiti.\n")
+        } else {
+            sb.append("Cartella in esecuzione: ").append(name).append("\n")
+            val path = ctx?.folder ?: t.folder
+            if (path.isNotBlank()) sb.append(path).append("\n")
+        }
+        sb.append("\nBrano ").append(s.index + 1).append(" di ")
+            .append(s.queue.size).append(": ").append(t.title).append("\n")
+        val remaining = (s.queue.size - 1 - s.index).coerceAtLeast(0)
+        val ret = s.searchReturn
+        when {
+            s.repeat == 2 -> sb.append(
+                "Ripeti brano attivo: questo brano si ripete finché non " +
+                    "cambi modalità o brano."
+            )
+            ret != null -> sb.append(
+                "Brano trovato con la ricerca: a fine brano si torna a «"
+            ).append(ret.context.name).append(
+                "», salvo scelta «Continua in…» dall'avviso. In questa " +
+                    "cartella resterebbero "
+            ).append(remaining).append(" brani dopo questo.")
+            s.shuffle && s.queue.size > 1 -> sb.append(
+                "Casuale attivo: il prossimo brano viene scelto a caso fra i "
+            ).append(s.queue.size).append(
+                " della coda, senza un ordine prefissato: per questo non " +
+                    "c'è un numero di brani rimasti."
+            )
+            s.repeat == 1 -> sb.append("Ancora ").append(remaining)
+                .append(" brani in questo giro, poi la coda ricomincia da capo.")
+            remaining == 0 -> sb.append(
+                "È l'ultimo brano della coda: a fine brano la riproduzione si ferma."
+            )
+            else -> sb.append("Ancora ").append(remaining)
+                .append(if (remaining == 1) " brano" else " brani")
+                .append(" dopo questo, poi la coda finisce.")
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(if (ctx?.isFavs == true) "♥ Preferiti" else "📁 $name")
+            .setMessage(sb.toString())
+            .setPositiveButton("Chiudi", null)
+            .show()
+    }
+
     private fun render() {
         val s = svc ?: return
         // Ritorno automatico dal brano cercato (o tocco su un altro brano
@@ -1243,6 +1356,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val wide = if (listHidden) 1.12f else 1f
         tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, base * len * wide)
         tvArtist.text = t?.artist ?: ""
+        tvQueueInfo.text = queueInfoShort(s)
+        tvQueueInfo.visibility = if (t == null) View.GONE else View.VISIBLE
 
         eq.setActive(s.playing)
         // avviso se il volume multimediale dell'autoradio è a zero: è la causa più comune di silenzio
@@ -1561,12 +1676,18 @@ class MainActivity : Activity(), PlaybackService.Listener {
             if (!paintingAudioTel) AudioTelefono.setEnabled(want)
             paintAudioTel()
         }
-        settingsRepaint = { paintHfp(); paintAudioTel() }
+        val syncStatus = v.findViewById<TextView>(R.id.syncStatus)
+        fun paintSync() {
+            syncStatus.text = SincronizzazioneCP.statusText(this)
+        }
+        settingsRepaint = { paintHfp(); paintAudioTel(); paintSync() }
         dlg.setOnDismissListener { settingsRepaint = null }
         telefonoBt.refresh()
         AudioTelefono.refresh()
+        SincronizzazioneCP.reconcileAsync(this, force = true)
         paintHfp()
         paintAudioTel()
+        paintSync()
         // controllo del brano in corso: dice se il file si apre e se esiste il decoder
         Thread {
             val t = svc?.current ?: return@Thread

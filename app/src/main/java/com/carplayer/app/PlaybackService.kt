@@ -250,6 +250,9 @@ class PlaybackService : Service() {
             override fun bringToFront() = openPlayer()
             override fun localTitle(): String? = current?.title
         })
+        // Allinea gli interruttori condivisi con CarLauncherCP anche se la
+        // schermata non viene aperta (servizio partito da solo).
+        SincronizzazioneCP.reconcileAsync(this)
     }
 
     /** Pausa per l'audio del telefono: solo se stava suonando. */

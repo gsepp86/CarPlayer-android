@@ -304,9 +304,31 @@ object AudioTelefono {
         applyEnabled(want)
     }
 
-    private fun applyEnabled(want: Boolean) {
+    /**
+     * Valore arrivato da CarLauncherCP: stesso effetto immediato del tocco
+     * sull'interruttore, ma senza chiedere permessi da background (se il
+     * permesso Bluetooth manca qui, lo dice lo stato in impostazioni) e
+     * senza reinviare il valore alla gemella.
+     */
+    fun applySynced(ctx: Context, want: Boolean) {
+        if (prefs == null) init(ctx, "carplayer", null)
+        if (want == enabled) {
+            onChanged?.invoke()
+            return
+        }
+        applyEnabled(want, fromSync = true)
+    }
+
+    private fun applyEnabled(want: Boolean, fromSync: Boolean = false) {
         pendingEnable = false
-        prefs?.edit()?.putBoolean(KEY_ENABLED, want)?.apply()
+        val ctx = appCtx
+        if (!fromSync && ctx != null && want != enabled) {
+            // Cambiamento vero dell'utente: timbra e sincronizza con
+            // CarLauncherCP (salva anche il valore).
+            SincronizzazioneCP.recordLocalChange(ctx, SincronizzazioneCP.KEY_AUDIO, want)
+        } else {
+            prefs?.edit()?.putBoolean(KEY_ENABLED, want)?.apply()
+        }
         if (want) {
             registerReceiver()
             requestA2dpProxy()

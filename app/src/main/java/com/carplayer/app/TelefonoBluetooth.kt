@@ -551,7 +551,33 @@ class TelefonoBluetoothManager(
     fun diagnosticText(): String? = prefs.getString(KEY_DIAG, null)?.takeIf { it.isNotBlank() }
 
     private fun saveEnabled(on: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, on).apply()
+        // Solo cambiamenti veri dell'utente (verificati): si timbrano e si
+        // sincronizzano con CarLauncherCP. Riapplicazioni automatiche dello
+        // stesso valore non devono far vincere un valore vecchio.
+        if (on == enabled) {
+            prefs.edit().putBoolean(KEY_ENABLED, on).apply()
+        } else {
+            SincronizzazioneCP.recordLocalChange(appCtx, SincronizzazioneCP.KEY_HFP, on)
+        }
+    }
+
+    /**
+     * Valore arrivato da CarLauncherCP (preferenza già salvata dalla
+     * sincronizzazione): se è attivo riapplico lo scollegamento per
+     * sicurezza; se è spento non riattivo niente da solo, come sempre —
+     * il vivavoce lo ha già riattivato l'app dove l'utente ha toccato
+     * l'interruttore.
+     */
+    fun onSyncedValue() {
+        if (closed) return
+        if (enabled && !busy) {
+            if (hfpProxy != null) applyAuto()
+            else {
+                startupApplyPending = true
+                requestHfpProxy()
+            }
+        }
+        onChanged()
     }
 
     private fun clearDiagnostic() {

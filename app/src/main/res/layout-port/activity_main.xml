@@ -46,6 +46,23 @@
         android:textColor="@color/text_soft"
         android:textSize="16sp" />
 
+    <!-- Cartella in esecuzione e brani rimasti: piccolo e attenuato,
+         tocco per il dettaglio. Non copre titolo ne' comandi. -->
+    <TextView
+        android:id="@+id/tvQueueInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:alpha="0.75"
+        android:background="?android:attr/selectableItemBackground"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:textColor="@color/text_soft"
+        android:textSize="13sp" />
+
     <ImageButton
         android:id="@+id/btnHeart"
         android:layout_width="56dp"
