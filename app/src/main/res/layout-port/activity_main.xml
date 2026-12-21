@@ -88,7 +88,7 @@
             android:textColor="@color/text_soft"
             android:textSize="13sp" />
 
-        <SeekBar
+        <com.carplayer.app.SeekPillBar
             android:id="@+id/seek"
             android:layout_width="0dp"
             android:layout_height="36dp"
