@@ -39,3 +39,7 @@ Build > Build Bundle(s) / APK(s) > Build APK(s). L'APK è in `app/build/outputs/
 Scarica l'APK dagli artifact.
 
 Poi copia l'APK sull'autoradio (USB) e installalo (serve consentire le "origini sconosciute").
+
+Donazioni facoltative:
+
+<a href="https://paypal.me/PeppeCP"><img src="https://img.shields.io/badge/Donate-PayPal-blue.svg?logo=paypal&style=for-the-badge" alt="Donate via PayPal" width="220"></a>
