@@ -1,0 +1,31 @@
+# CarPlayer
+
+🇮🇹 [Versione italiana](README.md)
+
+Offline music player for Android head units (and phones) with a simple interface and big buttons for use in the car.
+
+🌐 **Language:** the program interface is currently in **Italian only** (no English interface yet). This README is in English so you can understand the project.
+
+![Screenshot](preview/anteprima-orizzontale.png)
+
+## Features
+
+- Spinning vinyl (or cassette, equalizer, wave, coloured smoke) with album cover
+- Folder queue, favourites, search across all music folders
+- Background playback, steering-wheel/Bluetooth controls, ducking for other audio
+- Full-screen call screen and Bluetooth phone options synced with CarLauncherCP
+- In-app update from GitHub releases
+
+## Download
+
+Download the latest version from the [Releases](https://github.com/gsepp86/CarPlayer-android/releases) page of this repository, if available. For build instructions, see the [Italian README](README.md).
+
+## Support the project
+
+If you would like to support my work, press the button below to donate an amount of your choice. Thank you if you do! 😉
+
+<a href="https://paypal.me/PeppeCP"><img src="https://img.shields.io/badge/Donate-PayPal-blue.svg?logo=paypal&style=for-the-badge" alt="Donate via PayPal" width="220"></a>
+
+## License
+
+MIT © Peppe CP. Created by Peppe CP with the help of AI.

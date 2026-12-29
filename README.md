@@ -1,5 +1,7 @@
 # CarPlayer
 
+🇬🇧 [English version](README.en.md)
+
 Lettore musicale offline per android con interfaccia semplice e tasti grandi per facilitare l'uso in auto
 
 
@@ -49,6 +51,3 @@ Scarica l'APK dagli artifact.
 
 Poi copia l'APK sull'autoradio (USB) e installalo (serve consentire le "origini sconosciute").
 
-Se vuoi sostenere il mio lavoro, premi il pulsante qui sotto per donare una somma a tua scelta. Ti ringrazio se lo farai! 😉
-
-<a href="https://paypal.me/PeppeCP"><img src="https://img.shields.io/badge/Donate-PayPal-blue.svg?logo=paypal&style=for-the-badge" alt="Donate via PayPal" width="220"></a>
