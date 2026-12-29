@@ -230,16 +230,20 @@ class MainActivity : Activity(), PlaybackService.Listener {
             updateDownloadId = -1L
             val f = Updater.downloadedFile(this@MainActivity)
             if (f == null || !f.exists()) {
-                toast("Download non riuscito")
+                toast(L.t("Download non riuscito"))
                 return
             }
             if (!Updater.install(this@MainActivity, f)) {
-                toast("Consenti l'installazione delle app da CarPlayer, poi riprova")
+                toast(L.t("Consenti l'installazione delle app da CarPlayer, poi riprova"))
             }
         }
     }
 
     // ---------------------------------------------------------------- ciclo di vita
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(L.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -355,7 +359,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         tvStatus.setOnClickListener {
             val s = svc ?: return@setOnClickListener
             android.widget.Toast.makeText(
-                this, "Uscita: " + s.cycleOutput(), android.widget.Toast.LENGTH_SHORT
+                this, L.t("Uscita: ") + s.cycleOutput(), android.widget.Toast.LENGTH_SHORT
             ).show()
         }
 
@@ -537,7 +541,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             loadLibrary()
             ui.postDelayed({ maybeOfferOverlay() }, 800)
         } else {
-            showEmpty("Tocca qui per consentire l'accesso alla musica")
+            showEmpty(L.t("Tocca qui per consentire l'accesso alla musica"))
         }
     }
 
@@ -558,7 +562,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             return
         }
         reopenFolders = showFolders
-        toast("Scansione della musica in corso…")
+        toast(L.t("Scansione della musica in corso…"))
         Thread {
             val l = Library.scan(this)
             runOnUiThread { onLibrary(l) }
@@ -570,7 +574,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         try {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), reqRoot)
         } catch (e: Exception) {
-            toast("Nessuna app per scegliere la cartella")
+            toast(L.t("Nessuna app per scegliere la cartella"))
         }
     }
 
@@ -641,9 +645,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
         when {
             library.isEmpty() ->
-                showEmpty("Nessun brano trovato.\nTocca qui per riprovare.")
+                showEmpty(L.t("Nessun brano trovato.\nTocca qui per riprovare."))
             shown.isEmpty() ->
-                showEmpty(if (viewFavs) "Tocca il cuore ♥ su un brano\nper aggiungerlo ai preferiti" else "Cartella vuota")
+                showEmpty(if (viewFavs) L.t("Tocca il cuore ♥ su un brano\nper aggiungerlo ai preferiti") else L.t("Cartella vuota"))
             else -> { tvEmpty.visibility = View.GONE; list.visibility = View.VISIBLE }
         }
         scrollToCurrent(true)
@@ -710,7 +714,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
 
         box.addView(TextView(this).apply {
-            text = "Scegli cartella"
+            text = L.t("Scegli cartella")
             setTextColor(white)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_title_sp))
             typeface = listFont
@@ -723,14 +727,14 @@ class MainActivity : Activity(), PlaybackService.Listener {
             setPadding(0, (8 * dp).toInt(), 0, (10 * dp).toInt())
         }
         head.addView(TextView(this).apply {
-            text = "Principale: " + (root?.let { File(it).name } ?: "tutte le cartelle")
+            text = L.t("Principale: ") + (root?.let { File(it).name } ?: L.t("tutte le cartelle"))
             setTextColor(gray)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.folder_parent_sp))
             typeface = listFont
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(pillButton("CAMBIA") {
+        head.addView(pillButton(L.t("CAMBIA")) {
             dlg?.dismiss()
             pickRoot()
         }, LinearLayout.LayoutParams(
@@ -756,7 +760,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         }
         if (items.isEmpty()) {
             box.addView(TextView(this).apply {
-                text = "Nessuna cartella di musica qui.\nScegli un'altra cartella principale."
+                text = L.t("Nessuna cartella di musica qui.\nScegli un'altra cartella principale.")
                 gravity = Gravity.CENTER
                 setTextColor(gray)
                 setTextSize(
@@ -779,7 +783,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             setPadding(0, (12 * dp).toInt(), 0, 0)
         }
         if (root != null) {
-            foot.addView(pillButton("TUTTE", 0x33FFFFFF, white) {
+            foot.addView(pillButton(L.t("TUTTE"), 0x33FFFFFF, white) {
                 Prefs.putStr(this, "rootPath", null)
                 folder = null
                 dlg?.dismiss()
@@ -788,7 +792,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = (12 * dp).toInt() })
         }
-        foot.addView(pillButton("CHIUDI") { dlg?.dismiss() }, LinearLayout.LayoutParams(
+        foot.addView(pillButton(L.t("CHIUDI")) { dlg?.dismiss() }, LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ))
         box.addView(foot)
@@ -843,7 +847,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
      */
     private fun showSearch() {
         if (library.isEmpty()) {
-            toast("Nessun brano nella libreria")
+            toast(L.t("Nessun brano nella libreria"))
             return
         }
         val v = layoutInflater.inflate(R.layout.dialog_search, null)
@@ -904,7 +908,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val lib = library
             val root = rootPath()
             searchButton.isEnabled = false
-            emptyView.text = "Ricerca in corso…"
+            emptyView.text = L.t("Ricerca in corso…")
             // se ci sono già risultati in vista restano lì finché arrivano i nuovi
             emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
             Thread {
@@ -926,7 +930,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     // risultato vecchio o finestra già chiusa: si butta via
                     if (gen != searchGen || dlg?.isShowing != true) return@runOnUiThread
                     found = list
-                    emptyView.text = "Nessun brano trovato"
+                    emptyView.text = L.t("Nessun brano trovato")
                     emptyView.visibility = if (found.isEmpty()) View.VISIBLE else View.GONE
                     searchButton.isEnabled = true
                     ad.notifyDataSetChanged()
@@ -952,7 +956,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
         val d = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setView(v)
-            .setNegativeButton("Chiudi", null)
+            .setNegativeButton(L.t("Chiudi"), null)
             .create()
         dlg = d
         results.setOnItemClickListener { _, _, pos, _ ->
@@ -975,13 +979,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
     /** Contesto di una cartella, col nome come va mostrato all'utente. */
     private fun folderContext(folderPath: String?): PlaybackService.QueueContext {
         val name = folderPath?.let { Library.folderLabel(it, rootPath()) }
-            ?.takeIf { it.isNotBlank() } ?: "cartella"
+            ?.takeIf { it.isNotBlank() } ?: L.t("cartella")
         return PlaybackService.QueueContext(name, folderPath, false)
     }
 
     /** Contesto della lista mostrata ora: Preferiti oppure cartella corrente. */
     private fun shownContext(): PlaybackService.QueueContext =
-        if (viewFavs) PlaybackService.QueueContext("Preferiti", null, true)
+        if (viewFavs) PlaybackService.QueueContext(L.t("Preferiti"), null, true)
         else folderContext(folder)
 
     /** Riallinea vista e preferenze su un contesto (cartella o Preferiti). */
@@ -1064,7 +1068,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val r = svc?.searchReturn
             if (r != null) {
                 svc?.chooseSearchReturn()
-                toast("A fine brano torni a " + r.context.name)
+                toast(L.t("A fine brano torni a ") + r.context.name)
             }
             updateSearchPanel()
         }
@@ -1072,7 +1076,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val ctx = svc?.chooseSearchContinue()
             if (ctx != null) {
                 syncViewToContext(ctx)
-                toast("Continui in " + ctx.name)
+                toast(L.t("Continui in ") + ctx.name)
             }
             updateSearchPanel()
         }
@@ -1143,9 +1147,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         if (key != searchPanelKey) {
             searchPanelKey = key
             searchPanelTitle?.text =
-                "Brano cercato: finisce tra " + secs + " s. A fine brano dove vado?"
-            searchPanelReturn?.text = "Torno a " + r.context.name
-            searchPanelContinue?.text = "Continua in " + r.searchedName
+                L.t("Brano cercato: finisce tra ") + secs + L.t(" s. A fine brano dove vado?")
+            searchPanelReturn?.text = L.t("Torno a ") + r.context.name
+            searchPanelContinue?.text = L.t("Continua in ") + r.searchedName
         }
         if (panel.visibility != View.VISIBLE) panel.visibility = View.VISIBLE
     }
@@ -1168,15 +1172,15 @@ class MainActivity : Activity(), PlaybackService.Listener {
         Prefs.putBool(this, "overlayAsked", true)
         if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) return
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Schermata di chiamata di CarPlayer")
+            .setTitle(L.t("Schermata di chiamata di CarPlayer"))
             .setMessage(
-                "Durante una chiamata l'autoradio apre la sua schermata del telefono a tutto " +
-                    "schermo e copre il player.\n\nCarPlayer può mostrare al suo posto la sua " +
-                    "schermata, con chi chiama, il brano in pausa e il tasto CHIUDI che riporta " +
-                    "alla musica.\n\nServe il permesso «Visualizza sopra altre app»."
+                L.t("Durante una chiamata l'autoradio apre la sua schermata del telefono a tutto ") +
+                    L.t("schermo e copre il player.\n\nCarPlayer può mostrare al suo posto la sua ") +
+                    L.t("schermata, con chi chiama, il brano in pausa e il tasto CHIUDI che riporta ") +
+                    L.t("alla musica.\n\nServe il permesso «Visualizza sopra altre app».")
             )
-            .setPositiveButton("Consenti") { _, _ -> openOverlaySettings() }
-            .setNegativeButton("Non ora") { _, _ -> }
+            .setPositiveButton(L.t("Consenti")) { _, _ -> openOverlaySettings() }
+            .setNegativeButton(L.t("Non ora")) { _, _ -> }
             .show()
     }
 
@@ -1186,13 +1190,13 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val tm = getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager
             val n = tm.line1Number
             if (n.isNullOrBlank()) {
-                toast("Numero non disponibile su questa autoradio")
+                toast(L.t("Numero non disponibile su questa autoradio"))
             } else {
                 Prefs.putStr(this, "selfNumber", n)
-                toast("Numero salvato: se la chiamata è sul tuo numero non lo mostro")
+                toast(L.t("Numero salvato: se la chiamata è sul tuo numero non lo mostro"))
             }
         } catch (e: Exception) {
-            toast("Permesso Telefono non concesso")
+            toast(L.t("Permesso Telefono non concesso"))
         }
     }
 
@@ -1216,7 +1220,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 )
             )
         } catch (e: Exception) {
-            toast("Impostazioni > App > CarPlayer > Visualizza sopra altre app")
+            toast(L.t("Impostazioni > App > CarPlayer > Visualizza sopra altre app"))
         }
     }
 
@@ -1251,9 +1255,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private fun queueContextName(s: PlaybackService): String {
         val ctx = s.queueContext
         if (ctx != null && ctx.name.isNotBlank()) return ctx.name
-        val t = s.current ?: return "cartella"
+        val t = s.current ?: return L.t("cartella")
         val label = Library.folderLabel(t.folder, rootPath())
-        return label.ifBlank { "cartella" }
+        return label.ifBlank { L.t("cartella") }
     }
 
     private fun queueRemainingText(s: PlaybackService): String {
@@ -1261,14 +1265,14 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val remaining = (n - 1 - s.index).coerceAtLeast(0)
         val ret = s.searchReturn
         return when {
-            s.repeat == 2 -> "ripete questo brano"
-            ret != null -> "poi torna a " + ret.context.name
-            s.shuffle && n > 1 -> "casuale · $n brani"
-            s.repeat == 1 && remaining == 0 -> "ultimo del giro, poi ricomincia"
-            s.repeat == 1 -> "ancora $remaining in questo giro"
-            remaining == 0 -> "ultimo brano"
-            remaining == 1 -> "ancora 1 brano"
-            else -> "ancora $remaining brani"
+            s.repeat == 2 -> L.t("ripete questo brano")
+            ret != null -> L.t("poi torna a ") + ret.context.name
+            s.shuffle && n > 1 -> L.t("casuale · ") + n + L.t(" brani")
+            s.repeat == 1 && remaining == 0 -> L.t("ultimo del giro, poi ricomincia")
+            s.repeat == 1 -> L.t("ancora ") + remaining + L.t(" in questo giro")
+            remaining == 0 -> L.t("ultimo brano")
+            remaining == 1 -> L.t("ancora 1 brano")
+            else -> L.t("ancora ") + remaining + L.t(" brani")
         }
     }
 
@@ -1288,46 +1292,46 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val name = queueContextName(s)
         val sb = StringBuilder()
         if (ctx?.isFavs == true) {
-            sb.append("In esecuzione dai Preferiti.\n")
+            sb.append(L.t("In esecuzione dai Preferiti.\n"))
         } else {
-            sb.append("Cartella in esecuzione: ").append(name).append("\n")
+            sb.append(L.t("Cartella in esecuzione: ")).append(name).append("\n")
             val path = ctx?.folder ?: t.folder
             if (path.isNotBlank()) sb.append(path).append("\n")
         }
-        sb.append("\nBrano ").append(s.index + 1).append(" di ")
+        sb.append(L.t("\nBrano ")).append(s.index + 1).append(L.t(" di "))
             .append(s.queue.size).append(": ").append(t.title).append("\n")
         val remaining = (s.queue.size - 1 - s.index).coerceAtLeast(0)
         val ret = s.searchReturn
         when {
             s.repeat == 2 -> sb.append(
-                "Ripeti brano attivo: questo brano si ripete finché non " +
-                    "cambi modalità o brano."
+                L.t("Ripeti brano attivo: questo brano si ripete finché non ") +
+                    L.t("cambi modalità o brano.")
             )
             ret != null -> sb.append(
-                "Brano trovato con la ricerca: a fine brano si torna a «"
+                L.t("Brano trovato con la ricerca: a fine brano si torna a «")
             ).append(ret.context.name).append(
-                "», salvo scelta «Continua in…» dall'avviso. In questa " +
-                    "cartella resterebbero "
-            ).append(remaining).append(" brani dopo questo.")
+                L.t("», salvo scelta «Continua in…» dall'avviso. In questa ") +
+                    L.t("cartella resterebbero ")
+            ).append(remaining).append(L.t(" brani dopo questo."))
             s.shuffle && s.queue.size > 1 -> sb.append(
-                "Casuale attivo: il prossimo brano viene scelto a caso fra i "
+                L.t("Casuale attivo: il prossimo brano viene scelto a caso fra i ")
             ).append(s.queue.size).append(
-                " della coda, senza un ordine prefissato: per questo non " +
-                    "c'è un numero di brani rimasti."
+                L.t(" della coda, senza un ordine prefissato: per questo non ") +
+                    L.t("c'è un numero di brani rimasti.")
             )
-            s.repeat == 1 -> sb.append("Ancora ").append(remaining)
-                .append(" brani in questo giro, poi la coda ricomincia da capo.")
+            s.repeat == 1 -> sb.append(L.t("Ancora ")).append(remaining)
+                .append(L.t(" brani in questo giro, poi la coda ricomincia da capo."))
             remaining == 0 -> sb.append(
-                "È l'ultimo brano della coda: a fine brano la riproduzione si ferma."
+                L.t("È l'ultimo brano della coda: a fine brano la riproduzione si ferma.")
             )
-            else -> sb.append("Ancora ").append(remaining)
-                .append(if (remaining == 1) " brano" else " brani")
-                .append(" dopo questo, poi la coda finisce.")
+            else -> sb.append(L.t("Ancora ")).append(remaining)
+                .append(if (remaining == 1) L.t(" brano") else L.t(" brani"))
+                .append(L.t(" dopo questo, poi la coda finisce."))
         }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(if (ctx?.isFavs == true) "♥ Preferiti" else "📁 $name")
+            .setTitle(if (ctx?.isFavs == true) L.t("♥ Preferiti") else "📁 $name")
             .setMessage(sb.toString())
-            .setPositiveButton("Chiudi", null)
+            .setPositiveButton(L.t("Chiudi"), null)
             .show()
     }
 
@@ -1343,7 +1347,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val t = s.current
 
         // titolo grande, su due righe; il corpo si riduce solo se il titolo è molto lungo
-        val title = t?.title ?: "Nessun brano"
+        val title = t?.title ?: L.t("Nessun brano")
         tvTitle.text = title
         // dimensione base dalla risorsa dello schermo, ridotta solo se il titolo è molto lungo
         val base = resources.getDimension(R.dimen.title_sp) / resources.displayMetrics.scaledDensity
@@ -1363,9 +1367,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // avviso se il volume multimediale dell'autoradio è a zero: è la causa più comune di silenzio
         val silent = s.playing && am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
         tvStatus.text = when {
-            t == null -> "NESSUN BRANO"
-            silent -> "VOLUME A ZERO"
-            else -> (if (s.playing) "IN RIPRODUZIONE" else "IN PAUSA") + "   " + (s.index + 1) + "/" + s.queue.size
+            t == null -> L.t("NESSUN BRANO")
+            silent -> L.t("VOLUME A ZERO")
+            else -> (if (s.playing) L.t("IN RIPRODUZIONE") else L.t("IN PAUSA")) + "   " + (s.index + 1) + "/" + s.queue.size
         }
 
         btnPlay.setImageResource(if (s.playing) R.drawable.ic_pause else R.drawable.ic_play)
@@ -1497,19 +1501,21 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val accentPalette = v.findViewById<LinearLayout>(R.id.accentPalette)
         val bgPalette = v.findViewById<LinearLayout>(R.id.bgPalette)
         val animBox = v.findViewById<LinearLayout>(R.id.animBox)
+        val langBox = v.findViewById<LinearLayout>(R.id.langBox)
         val outBox = v.findViewById<LinearLayout>(R.id.outputBox)
         val diag = v.findViewById<TextView>(R.id.audioDiag)
 
-        // modifiche in sospeso: entrano in vigore solo toccando "Salva"
+        // modifiche in sospeso: entrano in vigore solo toccando L.t("Salva")
         var newAccent = accent
         var newBgStyle = bgStyle
         var newAnim = sideAnim
         var newOutput = svc?.outputId ?: 0
+        var newLang = L.language(this)
 
         val dlg = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setView(v)
-            .setNegativeButton("Annulla", null)
-            .setPositiveButton("Salva", null)
+            .setNegativeButton(L.t("Annulla"), null)
+            .setPositiveButton(L.t("Salva"), null)
             .create()
 
         fun paintPalettes() {
@@ -1531,7 +1537,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
         fun paintOutputs() {
             outBox.removeAllViews()
-            for ((id, name) in svc?.outputOptions() ?: listOf(0 to "Automatico (consigliato)")) {
+            for ((id, name) in svc?.outputOptions() ?: listOf(0 to L.t("Automatico (consigliato)"))) {
                 val tv = TextView(this)
                 tv.text = (if (id == newOutput) "●  " else "○  ") + name
                 tv.setTextColor(if (id == newOutput) newAccent else gray)
@@ -1564,23 +1570,42 @@ class MainActivity : Activity(), PlaybackService.Listener {
             }
         }
 
+        // lingua dell'interfaccia: Italiano o English, applicata con Salva
+        fun paintLangs() {
+            langBox.removeAllViews()
+            for ((tag, name) in listOf(L.IT to "Italiano", L.EN to "English")) {
+                val tv = TextView(this)
+                tv.text = (if (tag == newLang) "●  " else "○  ") + name
+                tv.setTextColor(if (tag == newLang) newAccent else gray)
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                tv.typeface = listFont
+                tv.setPadding(0, (10 * dp).toInt(), 0, (10 * dp).toInt())
+                tv.setOnClickListener {
+                    newLang = tag
+                    paintLangs()
+                }
+                langBox.addView(tv)
+            }
+        }
+
         fun paintDiag() {
             val s = svc
             val vol = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             val mode = when (am.mode) {
-                AudioManager.MODE_IN_CALL -> "chiamata"
-                AudioManager.MODE_IN_COMMUNICATION -> "comunicazione"
-                AudioManager.MODE_RINGTONE -> "suoneria"
-                else -> "normale"
+                AudioManager.MODE_IN_CALL -> L.t("chiamata")
+                AudioManager.MODE_IN_COMMUNICATION -> L.t("comunicazione")
+                AudioManager.MODE_RINGTONE -> L.t("suoneria")
+                else -> L.t("normale")
             }
             val err = s?.lastError?.takeIf { it.isNotBlank() }
-            diag.text = "Volume $vol/$max · modo $mode · motore ExoPlayer\n" +
-                (if (err != null) "Ultimo errore: $err" else "Nessun errore del motore")
+            diag.text = L.t("Volume ") + vol + "/" + max + L.t(" · modo ") + mode + L.t(" · motore ExoPlayer\n") +
+                (if (err != null) L.t("Ultimo errore: ") + err else L.t("Nessun errore del motore"))
         }
 
         paintPalettes()
         paintAnims()
+        paintLangs()
         paintOutputs()
         paintDiag()
 
@@ -1628,28 +1653,28 @@ class MainActivity : Activity(), PlaybackService.Listener {
         fun paintOverlayTel() {
             val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
             overlayTelStatus.text = if (perm) {
-                "Overlay messaggio vocale: attivo. Durante il vocale " +
-                    "CarPlayer copre l'app Bluetooth dell'autoradio con una " +
-                    "schermata grande (titolo della traccia se disponibile, " +
-                    "altrimenti «Messaggio vocale in riproduzione», " +
-                    "animazione e tasto Torna)."
+                L.t("Overlay messaggio vocale: attivo. Durante il vocale ") +
+                    L.t("CarPlayer copre l'app Bluetooth dell'autoradio con una ") +
+                    L.t("schermata grande (titolo della traccia se disponibile, ") +
+                    L.t("altrimenti «Messaggio vocale in riproduzione», ") +
+                    L.t("animazione e tasto Torna).")
             } else {
-                "Overlay messaggio vocale: non attivo, manca il permesso " +
-                    "«Visualizza sopra altre app». Senza permesso, durante " +
-                    "il vocale si vede l'app Bluetooth dell'autoradio e il " +
-                    "ritorno è solo automatico a fine audio."
+                L.t("Overlay messaggio vocale: non attivo, manca il permesso ") +
+                    L.t("«Visualizza sopra altre app». Senza permesso, durante ") +
+                    L.t("il vocale si vede l'app Bluetooth dell'autoradio e il ") +
+                    L.t("ritorno è solo automatico a fine audio.")
             }
             btnOverlayTel.text = if (perm) {
-                "●  Overlay messaggio vocale attivo"
+                L.t("●  Overlay messaggio vocale attivo")
             } else {
-                "○  Consenti overlay"
+                L.t("○  Consenti overlay")
             }
             btnOverlayTel.setTextColor(if (perm) gray else accent)
         }
         btnOverlayTel.setOnClickListener {
             val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
             if (!perm) {
-                toast("Concedi «Visualizza sopra altre app» a CarPlayer, poi torna indietro")
+                toast(L.t("Concedi «Visualizza sopra altre app» a CarPlayer, poi torna indietro"))
             }
             // Non chiudo le impostazioni: al ritorno la riga si aggiorna da sola.
             openOverlaySettings()
@@ -1700,8 +1725,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val on = Prefs.bool(this, "callScreen", true)
             val perm = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
             callScreen.text = (if (on) "●  " else "○  ") +
-                "Schermata chiamata a tutto schermo" +
-                if (on && !perm) "  (manca il permesso)" else ""
+                L.t("Schermata chiamata a tutto schermo") +
+                if (on && !perm) L.t("  (manca il permesso)") else ""
             callScreen.setTextColor(if (on) accent else gray)
         }
         paintCallScreen()
@@ -1713,7 +1738,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
                     dlg.dismiss()
                     openOverlaySettings()
-                    toast("Concedi «Visualizza sopra altre app», poi torna in CarPlayer")
+                    toast(L.t("Concedi «Visualizza sopra altre app», poi torna in CarPlayer"))
                     return@setOnClickListener
                 }
             }
@@ -1724,8 +1749,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val callName = v.findViewById<TextView>(R.id.btnCallName)
         fun paintCallName() {
             val on = notifAccess()
-            callName.text = (if (on) "●  " else "○  ") + "Nome e numero della chiamata" +
-                if (on) "" else "  (accesso notifiche)"
+            callName.text = (if (on) "●  " else "○  ") + L.t("Nome e numero della chiamata") +
+                if (on) "" else L.t("  (accesso notifiche)")
             callName.setTextColor(if (on) accent else gray)
         }
         paintCallName()
@@ -1733,9 +1758,9 @@ class MainActivity : Activity(), PlaybackService.Listener {
             try {
                 dlg.dismiss()
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                toast("Attiva CarPlayer in «Accesso alle notifiche»")
+                toast(L.t("Attiva CarPlayer in «Accesso alle notifiche»"))
             } catch (e: Exception) {
-                toast("Impostazioni > Notifiche > Accesso alle notifiche")
+                toast(L.t("Impostazioni > Notifiche > Accesso alle notifiche"))
             }
         }
 
@@ -1745,7 +1770,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val on = Build.VERSION.SDK_INT >= 23 &&
                 checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
                 PackageManager.PERMISSION_GRANTED
-            callOwn.text = (if (on) "●  " else "○  ") + "Nascondi il mio numero"
+            callOwn.text = (if (on) "●  " else "○  ") + L.t("Nascondi il mio numero")
             callOwn.setTextColor(if (on) accent else gray)
         }
         paintCallOwn()
@@ -1779,12 +1804,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
         var downloading = false
 
         fun paintUpdate() {
-            updateInfo.text = "Versione installata: " + Updater.installedVersion(this) +
+            updateInfo.text = L.t("Versione installata: ") + Updater.installedVersion(this) +
                 if (updateNote.isBlank()) "" else "\n" + updateNote
             btnUpdate.text = when {
-                downloading -> "Download in corso…"
-                updateUrl != null -> "⬇ Scarica e installa la versione " + updateVer
-                else -> "⟳ Controlla aggiornamenti"
+                downloading -> L.t("Download in corso…")
+                updateUrl != null -> L.t("⬇ Scarica e installa la versione ") + updateVer
+                else -> L.t("⟳ Controlla aggiornamenti")
             }
             btnUpdate.setTextColor(if (updateUrl != null) accent else gray)
         }
@@ -1795,7 +1820,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             val url = updateUrl
             if (url != null) {
                 downloading = true
-                updateNote = "Download avviato: a fine scaricamento si apre l'installazione."
+                updateNote = L.t("Download avviato: a fine scaricamento si apre l'installazione.")
                 paintUpdate()
                 Thread {
                     val id = try { Updater.download(this, url) } catch (e: Exception) { -1L }
@@ -1804,30 +1829,30 @@ class MainActivity : Activity(), PlaybackService.Listener {
                             updateDownloadId = id
                         } else {
                             downloading = false
-                            updateNote = "Download non riuscito: controlla la connessione."
+                            updateNote = L.t("Download non riuscito: controlla la connessione.")
                             paintUpdate()
                         }
                     }
                 }.start()
                 return@setOnClickListener
             }
-            updateNote = "Controllo in corso…"
+            updateNote = L.t("Controllo in corso…")
             paintUpdate()
             Thread {
                 val r = Updater.latest()
                 runOnUiThread {
                     when {
                         r == null ->
-                            updateNote = "Controllo non riuscito: controlla la connessione."
+                            updateNote = L.t("Controllo non riuscito: controlla la connessione.")
                         !Updater.newer(r.version, Updater.installedVersion(this)) ->
-                            updateNote = "Hai già l'ultima versione."
+                            updateNote = L.t("Hai già l'ultima versione.")
                         r.apkUrl == null ->
-                            updateNote = "La versione " + r.version +
-                                " esiste ma l'APK non è ancora allegato. Riprova più tardi."
+                            updateNote = L.t("La versione ") + r.version +
+                                L.t(" esiste ma l'APK non è ancora allegato. Riprova più tardi.")
                         else -> {
                             updateUrl = r.apkUrl
                             updateVer = r.version
-                            updateNote = "Nuova versione " + r.version + " disponibile."
+                            updateNote = L.t("Nuova versione ") + r.version + L.t(" disponibile.")
                         }
                     }
                     paintUpdate()
@@ -1838,7 +1863,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://paypal.me/PeppeCP")))
             } catch (e: Exception) {
-                toast("Nessun browser disponibile")
+                toast(L.t("Nessun browser disponibile"))
             }
         }
         v.findViewById<TextView>(R.id.btnTest).setOnClickListener {
@@ -1848,7 +1873,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         dlg.setOnShowListener {
             val w = (resources.displayMetrics.widthPixels * 0.55f).toInt()
             dlg.window?.setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
-            // "Salva": memorizza tema e uscita scelti
+            // L.t("Salva"): memorizza tema e uscita scelti
             dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 Prefs.putInt(this, "accent", newAccent)
                 Prefs.putInt(this, "bgStyle", newBgStyle)
@@ -1858,8 +1883,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     disc.setStyle(newAnim)
                 }
                 svc?.setOutput(newOutput)
+                val langChanged = newLang != L.language(this)
+                if (langChanged) L.setLanguage(this, newLang)
                 dlg.dismiss()
-                if (newAccent != accent || newBgStyle != bgStyle) recreate()
+                if (langChanged || newAccent != accent || newBgStyle != bgStyle) recreate()
             }
         }
         dlg.show()
@@ -1884,15 +1911,15 @@ class MainActivity : Activity(), PlaybackService.Listener {
         try { ex.release() } catch (e: Exception) { }
         try { afd?.close() } catch (e: Exception) { }
         if (fmt == null) {
-            "Brano: nessuna traccia audio nel file"
+            L.t("Brano: nessuna traccia audio nel file")
         } else {
             val mime = fmt.getString(MediaFormat.KEY_MIME) ?: "?"
             val dec = try { MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(fmt) }
             catch (e: Exception) { null }
-            "Brano: $mime · decoder " + (dec ?: "ASSENTE") + " · file leggibile"
+            L.t("Brano: ") + mime + L.t(" · decoder ") + (dec ?: L.t("ASSENTE")) + L.t(" · file leggibile")
         }
     } catch (e: Exception) {
-        "Brano: apertura fallita (" + e.javaClass.simpleName + ": " +
+        L.t("Brano: apertura fallita (") + e.javaClass.simpleName + ": " +
             (e.message ?: "").take(60) + ")"
     }
 
@@ -1987,7 +2014,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         try {
             startActivityForResult(i, reqExport)
         } catch (e: Exception) {
-            toast("Nessuna app per salvare il file")
+            toast(L.t("Nessuna app per salvare il file"))
         }
     }
 
@@ -2000,7 +2027,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         try {
             startActivityForResult(i, reqImport)
         } catch (e: Exception) {
-            toast("Nessuna app per aprire il file")
+            toast(L.t("Nessuna app per aprire il file"))
         }
     }
 
@@ -2012,7 +2039,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
             // nuova cartella principale: salvo il percorso e rifaccio la scansione
             val path = Library.treePath(uri)
             if (path == null) {
-                toast("Cartella non supportata: scegli la memoria principale o la chiavetta USB")
+                toast(L.t("Cartella non supportata: scegli la memoria principale o la chiavetta USB"))
                 return
             }
             Prefs.putStr(this, "rootPath", path)
@@ -2033,7 +2060,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                     false
                 }
                 runOnUiThread {
-                    toast(if (ok) "Playlist dei cuori salvata" else "Salvataggio non riuscito")
+                    toast(if (ok) L.t("Playlist dei cuori salvata") else L.t("Salvataggio non riuscito"))
                 }
             }.start()
 
@@ -2052,7 +2079,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 runOnUiThread {
                     loadFavs()
                     refreshList()
-                    toast("Ripristinati " + wanted.size + " preferiti")
+                    toast(L.t("Ripristinati ") + wanted.size + L.t(" preferiti"))
                 }
             }.start()
         }

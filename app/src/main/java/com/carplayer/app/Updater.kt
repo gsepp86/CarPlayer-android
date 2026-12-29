@@ -108,7 +108,7 @@ object Updater {
         if (f != null && f.exists()) f.delete()
         val req = DownloadManager.Request(Uri.parse(url))
             .setTitle("CarPlayer")
-            .setDescription("Download della nuova versione")
+            .setDescription(L.t("Download della nuova versione"))
             .setMimeType("application/vnd.android.package-archive")
             .setDestinationInExternalFilesDir(c, Environment.DIRECTORY_DOWNLOADS, APK_NAME)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

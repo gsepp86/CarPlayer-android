@@ -53,22 +53,22 @@ class AudioRoute(context: Context) {
         for (d in outs) ids.add(d.id)
         val i = ids.indexOf(manualSink)
         manualSink = ids[if (i < 0) 0 else (i + 1) % ids.size]
-        if (manualSink == AUTO) return "Automatico (sistema)"
-        return outs.firstOrNull { it.id == manualSink }?.let { labelOf(it) } ?: "Automatico (sistema)"
+        if (manualSink == AUTO) return L.t("Automatico (sistema)")
+        return outs.firstOrNull { it.id == manualSink }?.let { labelOf(it) } ?: L.t("Automatico (sistema)")
     }
 
     fun labelOf(d: AudioDeviceInfo): String {
         val n = d.productName?.toString()?.trim().orEmpty()
         if (n.isNotEmpty() && n != "null") return n
         return when (d.type) {
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Cassa interna"
-            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Capsula"
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> L.t("Cassa interna")
+            AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> L.t("Capsula")
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
             AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB"
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Cuffie"
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> L.t("Cuffie")
             AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC,
             AudioDeviceInfo.TYPE_HDMI_EARC -> "HDMI"
-            else -> "Uscita " + d.type
+            else -> L.t("Uscita ") + d.type
         }
     }
 

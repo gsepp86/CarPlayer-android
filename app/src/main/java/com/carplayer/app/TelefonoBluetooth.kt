@@ -219,9 +219,9 @@ class TelefonoBluetoothManager(
         if (!ensureBtPermission(want)) return
         if (adapter == null) {
             saveDiagnostic(
-                "Telefono Bluetooth non disponibile",
-                "Questa autoradio non espone il Bluetooth all'app: non posso " +
-                    "gestire il vivavoce del telefono."
+                L.t("Telefono Bluetooth non disponibile"),
+                L.t("Questa autoradio non espone il Bluetooth all'app: non posso ") +
+                    L.t("gestire il vivavoce del telefono.")
             )
             onChanged()
             return
@@ -239,11 +239,11 @@ class TelefonoBluetoothManager(
         val granted = res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED
         if (!granted) {
             saveDiagnostic(
-                "Permesso Bluetooth negato",
-                "Senza il permesso «Dispositivi nelle vicinanze» (Bluetooth) non posso " +
-                    "vedere il telefono collegato né gestire il vivavoce.\n\n" +
-                    "Puoi concederlo da Impostazioni > App > " + appName() +
-                    " > Autorizzazioni, poi riprovare con l'interruttore qui sopra."
+                L.t("Permesso Bluetooth negato"),
+                L.t("Senza il permesso «Dispositivi nelle vicinanze» (Bluetooth) non posso ") +
+                    L.t("vedere il telefono collegato né gestire il vivavoce.\n\n") +
+                    L.t("Puoi concederlo da Impostazioni > App > ") + appName() +
+                    L.t(" > Autorizzazioni, poi riprovare con l'interruttore qui sopra.")
             )
             onChanged()
             return true
@@ -255,7 +255,7 @@ class TelefonoBluetoothManager(
     private fun appName(): String = try {
         appCtx.applicationInfo.loadLabel(appCtx.packageManager).toString()
     } catch (e: Exception) {
-        "questa app"
+        L.t("questa app")
     }
 
     private fun hasBtPermission(): Boolean =
@@ -271,8 +271,8 @@ class TelefonoBluetoothManager(
         } catch (e: Exception) {
             pendingAfterPermission = null
             saveDiagnostic(
-                "Permesso Bluetooth mancante",
-                "Serve il permesso Bluetooth per gestire il vivavoce del telefono collegato."
+                L.t("Permesso Bluetooth mancante"),
+                L.t("Serve il permesso Bluetooth per gestire il vivavoce del telefono collegato.")
             )
             onChanged()
         }
@@ -392,10 +392,10 @@ class TelefonoBluetoothManager(
         busy = false
         if (op != null) {
             opErrors.clear()
-            opErrors.add("proxy profilo vivavoce (HEADSET_CLIENT/HEADSET): non disponibile")
+            opErrors.add(L.t("proxy profilo vivavoce (HEADSET_CLIENT/HEADSET): non disponibile"))
             saveDiagnostic(
-                if (op == Op.DISABLE_USER) "Vivavoce non riattivato"
-                else "Chiamate non disattivate",
+                if (op == Op.DISABLE_USER) L.t("Vivavoce non riattivato")
+                else L.t("Chiamate non disattivate"),
                 bondedPhone(), -1, -1
             )
         }
@@ -445,14 +445,14 @@ class TelefonoBluetoothManager(
     }
 
     private fun deviceName(d: BluetoothDevice?): String {
-        if (d == null) return "nessun dispositivo"
+        if (d == null) return L.t("nessun dispositivo")
         val n = try {
             d.name
         } catch (e: Exception) {
             null
         }
         if (!n.isNullOrBlank()) return n
-        return deviceAddress(d) ?: "telefono collegato"
+        return deviceAddress(d) ?: L.t("telefono collegato")
     }
 
     /** Telefono associato noto (salvato o classe PHONE), per policy senza telefono presente. */
@@ -491,60 +491,60 @@ class TelefonoBluetoothManager(
     }
 
     private fun stateLabel(s: Int): String = when (s) {
-        BluetoothProfile.STATE_DISCONNECTED -> "scollegato"
-        BluetoothProfile.STATE_CONNECTING -> "in collegamento"
-        BluetoothProfile.STATE_CONNECTED -> "collegato"
-        BluetoothProfile.STATE_DISCONNECTING -> "in scollegamento"
-        else -> "sconosciuto"
+        BluetoothProfile.STATE_DISCONNECTED -> L.t("scollegato")
+        BluetoothProfile.STATE_CONNECTING -> L.t("in collegamento")
+        BluetoothProfile.STATE_CONNECTED -> L.t("collegato")
+        BluetoothProfile.STATE_DISCONNECTING -> L.t("in scollegamento")
+        else -> L.t("sconosciuto")
     }
 
     // ------------------------------------------------------------ stato reale
 
     /** Riga di stato nelle impostazioni: preferenza + stato reale del vivavoce. */
     fun statusText(): String {
-        if (busy) return "Stato: operazione in corso, verifica dello stato reale del vivavoce…"
+        if (busy) return L.t("Stato: operazione in corso, verifica dello stato reale del vivavoce…")
         if (!hasBtPermission()) {
             return if (enabled)
-                "Stato: interruttore attivo, ma manca il permesso Bluetooth. " +
-                    "Spegni e riaccendi l'interruttore per concederlo."
+                L.t("Stato: interruttore attivo, ma manca il permesso Bluetooth. ") +
+                    L.t("Spegni e riaccendi l'interruttore per concederlo.")
             else
-                "Stato: permesso Bluetooth non ancora concesso; verrà chiesto " +
-                    "accendendo l'interruttore."
+                L.t("Stato: permesso Bluetooth non ancora concesso; verrà chiesto ") +
+                    L.t("accendendo l'interruttore.")
         }
-        val ad = adapter ?: return "Stato: Bluetooth non disponibile su questa autoradio."
+        val ad = adapter ?: return L.t("Stato: Bluetooth non disponibile su questa autoradio.")
         if (!ad.isEnabled) {
             return if (enabled)
-                "Stato: in attesa del telefono — Bluetooth spento; appena il telefono " +
-                    "si collega, il vivavoce verrà scollegato."
-            else "Stato reale: Bluetooth spento, telefono non collegato."
+                L.t("Stato: in attesa del telefono — Bluetooth spento; appena il telefono ") +
+                    L.t("si collega, il vivavoce verrà scollegato.")
+            else L.t("Stato reale: Bluetooth spento, telefono non collegato.")
         }
-        if (hfpProxy == null) return "Stato: verifica in corso…"
+        if (hfpProxy == null) return L.t("Stato: verifica in corso…")
         val hfpDevice = connectedDevices(hfpProxy).firstOrNull()
         if (hfpDevice != null) {
             val name = deviceName(hfpDevice)
             return if (enabled)
-                "Stato reale: vivavoce ancora collegato ($name), anche se l'interruttore " +
-                    "è attivo. Spegni e riaccendi l'interruttore per riprovare."
+                L.t("Stato reale: vivavoce ancora collegato") + " (" + name + "), " + L.t("anche se l'interruttore ") +
+                    L.t("è attivo. Spegni e riaccendi l'interruttore per riprovare.")
             else
-                "Stato reale: vivavoce collegato ($name) — le chiamate vanno sull'autoradio."
+                L.t("Stato reale: vivavoce collegato") + " (" + name + ") — " + L.t("le chiamate vanno sull'autoradio.")
         }
         val a2dp = a2dpPhone()
         if (a2dp != null) {
             val name = deviceName(a2dp)
             return if (enabled)
-                "Stato reale: vivavoce scollegato, musica Bluetooth attiva ($name) — " +
-                    "chiamate disattivate, vocali col microfono del telefono."
+                L.t("Stato reale: vivavoce scollegato, musica Bluetooth attiva") + " (" + name + ") — " +
+                    L.t("chiamate disattivate, vocali col microfono del telefono.")
             else
-                "Stato reale: vivavoce scollegato ($name), anche se questo interruttore " +
-                    "è spento — potrebbe averlo disattivato l'altra app; " +
-                    appName() + " non lo riattiva da solo."
+                L.t("Stato reale: vivavoce scollegato") + " (" + name + "), " + L.t("anche se questo interruttore ") +
+                    L.t("è spento — potrebbe averlo disattivato l'altra app; ") +
+                    appName() + L.t(" non lo riattiva da solo.")
         }
         return if (enabled)
-            "Stato: in attesa del telefono — appena si collega, il vivavoce verrà " +
-                "scollegato e resterà solo la musica Bluetooth."
+            L.t("Stato: in attesa del telefono — appena si collega, il vivavoce verrà ") +
+                L.t("scollegato e resterà solo la musica Bluetooth.")
         else
-            "Stato reale: telefono non collegato — al collegamento il vivavoce " +
-                "sarà disponibile."
+            L.t("Stato reale: telefono non collegato — al collegamento il vivavoce ") +
+                L.t("sarà disponibile.")
     }
 
     /** Ultima diagnostica salvata (null se nessuna / ultimo tentativo riuscito). */
@@ -590,21 +590,21 @@ class TelefonoBluetoothManager(
 
     private fun saveDiagnostic(title: String, device: BluetoothDevice?, before: Int, after: Int) {
         val sb = StringBuilder()
-        sb.append("Dispositivo: ").append(deviceName(device)).append("\n")
-        sb.append("Vivavoce prima: ").append(stateLabel(before))
+        sb.append(L.t("Dispositivo: ")).append(deviceName(device)).append("\n")
+        sb.append(L.t("Vivavoce prima: ")).append(stateLabel(before))
         if (before >= 0) sb.append(" (").append(before).append(")")
-        sb.append("\nVivavoce dopo: ").append(stateLabel(after))
+        sb.append(L.t("\nVivavoce dopo: ")).append(stateLabel(after))
         if (after >= 0) sb.append(" (").append(after).append(")")
         if (opErrors.isNotEmpty()) {
-            sb.append("\n\nDettagli:\n")
+            sb.append(L.t("\n\nDettagli:\n"))
             for (e in opErrors) sb.append("• ").append(e).append("\n")
         }
         sb.append(
-            "\nLa musica Bluetooth (A2DP) non è stata toccata.\n\n" +
-                "Probabile causa: questa autoradio riserva la gestione del " +
-                "vivavoce alle app di sistema. Se il blocco resta, il vivavoce si " +
-                "può gestire solo dalle impostazioni Bluetooth dell'autoradio o " +
-                "del telefono."
+            L.t("\nLa musica Bluetooth (A2DP) non è stata toccata.\n\n") +
+                L.t("Probabile causa: questa autoradio riserva la gestione del ") +
+                L.t("vivavoce alle app di sistema. Se il blocco resta, il vivavoce si ") +
+                L.t("può gestire solo dalle impostazioni Bluetooth dell'autoradio o ") +
+                L.t("del telefono.")
         )
         saveDiagnostic(title, sb.toString())
     }
@@ -620,10 +620,10 @@ class TelefonoBluetoothManager(
         if (closed || busy || !enabled) return
         if (!hasBtPermission()) {
             saveDiagnostic(
-                "Permesso Bluetooth mancante",
-                "L'interruttore «Disattiva chiamate» è attivo, ma senza il permesso " +
-                    "Bluetooth non posso scollegare il vivavoce. Spegni e riaccendi " +
-                    "l'interruttore nelle impostazioni per concederlo."
+                L.t("Permesso Bluetooth mancante"),
+                L.t("L'interruttore «Disattiva chiamate» è attivo, ma senza il permesso ") +
+                    L.t("Bluetooth non posso scollegare il vivavoce. Spegni e riaccendi ") +
+                    L.t("l'interruttore nelle impostazioni per concederlo.")
             )
             onChanged()
             return
@@ -696,7 +696,7 @@ class TelefonoBluetoothManager(
                 // Interruttore: torna spento se era l'utente ad accenderlo;
                 // la preferenza già attiva resta (diagnostica nelle impostazioni).
                 invokeBool("setConnectionPolicy", device, policyAllowed)
-                saveDiagnostic("Chiamate non disattivate", device, opBefore, now)
+                saveDiagnostic(L.t("Chiamate non disattivate"), device, opBefore, now)
                 onChanged()
             }
         }
@@ -721,7 +721,7 @@ class TelefonoBluetoothManager(
                     clearDiagnostic()
                 } else {
                     saveDiagnostic(
-                        "Vivavoce non riattivato", hfpDevice, opBefore,
+                        L.t("Vivavoce non riattivato"), hfpDevice, opBefore,
                         connectionState(hfpProxy, hfpDevice)
                     )
                 }
@@ -752,7 +752,7 @@ class TelefonoBluetoothManager(
                         clearDiagnostic()
                     } else {
                         saveDiagnostic(
-                            "Vivavoce non riattivato", device, opBefore,
+                            L.t("Vivavoce non riattivato"), device, opBefore,
                             connectionState(hfpProxy, device)
                         )
                     }
@@ -787,7 +787,7 @@ class TelefonoBluetoothManager(
             else -> {
                 // Interruttore torna attivo: il vivavoce non è tornato.
                 busy = false
-                saveDiagnostic("Vivavoce non riattivato", device, opBefore, now)
+                saveDiagnostic(L.t("Vivavoce non riattivato"), device, opBefore, now)
                 onChanged()
             }
         }
@@ -799,7 +799,7 @@ class TelefonoBluetoothManager(
     private fun invokeBool(method: String, device: BluetoothDevice, arg: Int? = null): Boolean {
         val proxy = hfpProxy
         if (proxy == null) {
-            opErrors.add("$method: proxy vivavoce non disponibile")
+            opErrors.add(method + L.t(": proxy vivavoce non disponibile"))
             return false
         }
         val label = if (arg == null) method
@@ -813,7 +813,7 @@ class TelefonoBluetoothManager(
                 )
             val r = if (arg == null) m.invoke(proxy, device) else m.invoke(proxy, device, arg)
             val ok = r as? Boolean ?: true
-            opErrors.add("$label: " + if (ok) "ok" else "rifiutato (false)")
+            opErrors.add("$label: " + if (ok) "ok" else L.t("rifiutato (false)"))
             ok
         } catch (e: InvocationTargetException) {
             val cause = e.targetException ?: e

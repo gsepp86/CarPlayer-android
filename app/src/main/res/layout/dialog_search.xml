@@ -13,7 +13,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:letterSpacing="0.15"
-        android:text="CERCA UN BRANO"
+        android:text="@string/search_title"
         android:textColor="@color/accent"
         android:textSize="14sp"
         android:textStyle="bold" />
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:background="@drawable/bg_pill"
-            android:hint="Titolo, autore o cartella"
+            android:hint="@string/search_hint"
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
@@ -55,7 +55,7 @@
             android:minHeight="60dp"
             android:paddingStart="24dp"
             android:paddingEnd="24dp"
-            android:text="CERCA"
+            android:text="@string/search_button"
             android:textSize="19sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -78,7 +78,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Nessun brano trovato"
+            android:text="@string/search_none"
             android:textColor="@color/text_soft"
             android:textSize="18sp"
             android:visibility="gone" />

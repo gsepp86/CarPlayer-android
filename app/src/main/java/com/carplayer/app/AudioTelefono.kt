@@ -256,10 +256,10 @@ object AudioTelefono {
             // avviene a sessione chiusa): niente ritorno né ripresa forzati.
             if (System.currentTimeMillis() - switchedAt > MANUAL_GUARD_MS || !switched) {
                 manualOverride = true
-                restorePhoneVolume("ritorno manuale")
+                restorePhoneVolume(L.t("ritorno manuale"))
                 hooks?.setLocalDuck(false)
                 hideOverlay()
-                saveEvent("ritorno manuale durante l'audio telefono: niente ripresa automatica")
+                saveEvent(L.t("ritorno manuale durante l'audio telefono: niente ripresa automatica"))
             }
         }
     }
@@ -270,7 +270,7 @@ object AudioTelefono {
             manualOverride = true
             wasLocalPlaying = false
             // L'utente ha ripreso il controllo: volumi di nuovo suoi.
-            restorePhoneVolume("comando manuale")
+            restorePhoneVolume(L.t("comando manuale"))
             hooks?.setLocalDuck(false)
         }
     }
@@ -294,8 +294,8 @@ object AudioTelefono {
             if (!requestBtPermission()) {
                 pendingEnable = false
                 saveError(
-                    "Permesso Bluetooth mancante: senza il permesso «Dispositivi " +
-                        "nelle vicinanze» non posso rilevare l'audio del telefono."
+                    L.t("Permesso Bluetooth mancante: senza il permesso «Dispositivi ") +
+                        L.t("nelle vicinanze» non posso rilevare l'audio del telefono.")
                 )
                 onChanged?.invoke()
             }
@@ -334,12 +334,12 @@ object AudioTelefono {
             requestA2dpProxy()
             setupMediaSessions()
             discoverBtAppAsync()
-            saveEvent("interruttore attivato")
+            saveEvent(L.t("interruttore attivato"))
         } else {
             // Spegnimento durante una sessione: smetto di gestire senza
             // forzare ritorno/ripresa; l'altra app chiude da sola al silenzio.
             // Il volume però va ripristinato subito, è una nostra modifica.
-            restorePhoneVolume("interruttore spento")
+            restorePhoneVolume(L.t("interruttore spento"))
             hooks?.setLocalDuck(false)
             if (role == Role.CLAIMER) sendBroadcast("release")
             hideOverlay()
@@ -349,7 +349,7 @@ object AudioTelefono {
             switched = false
             wasLocalPlaying = false
             manualOverride = false
-            saveEvent("interruttore disattivato")
+            saveEvent(L.t("interruttore disattivato"))
         }
         onChanged?.invoke()
     }
@@ -371,10 +371,10 @@ object AudioTelefono {
             // Permesso negato: interruttore spento, così lo stato è onesto.
             prefs?.edit()?.putBoolean(KEY_ENABLED, false)?.apply()
             saveError(
-                "Permesso Bluetooth negato: senza il permesso «Dispositivi nelle " +
-                    "vicinanze» non posso rilevare l'audio del telefono. Puoi " +
-                    "concederlo da Impostazioni > App > " + appName() +
-                    " > Autorizzazioni, poi riaccendere l'interruttore qui sopra."
+                L.t("Permesso Bluetooth negato: senza il permesso «Dispositivi nelle ") +
+                    L.t("vicinanze» non posso rilevare l'audio del telefono. Puoi ") +
+                    L.t("concederlo da Impostazioni > App > ") + appName() +
+                    L.t(" > Autorizzazioni, poi riaccendere l'interruttore qui sopra.")
             )
             onChanged?.invoke()
         }
@@ -382,11 +382,11 @@ object AudioTelefono {
     }
 
     private fun appName(): String {
-        val c = appCtx ?: return "questa app"
+        val c = appCtx ?: return L.t("questa app")
         return try {
             c.applicationInfo.loadLabel(c.packageManager).toString()
         } catch (e: Exception) {
-            "questa app"
+            L.t("questa app")
         }
     }
 
@@ -417,16 +417,16 @@ object AudioTelefono {
                 ACTION_A2DP_SINK_PLAYING -> {
                     val state = stateExtra(intent)
                     when (state) {
-                        STATE_PLAYING -> onPhonePlaying("canale musica Bluetooth (A2DP)", true)
-                        STATE_NOT_PLAYING -> onPhoneStopped("canale musica Bluetooth fermo")
+                        STATE_PLAYING -> onPhonePlaying(L.t("canale musica Bluetooth (A2DP)"), true)
+                        STATE_NOT_PLAYING -> onPhoneStopped(L.t("canale musica Bluetooth fermo"))
                     }
                 }
                 ACTION_A2DP_PLAYING -> {
                     // Variante non-sink che alcuni firmware mandano al posto
                     // di quella A2DP_SINK: stesso stato 10/11, da verificare.
                     when (stateExtra(intent)) {
-                        STATE_PLAYING -> onPhonePlaying("canale musica Bluetooth (variante A2DP)", false)
-                        STATE_NOT_PLAYING -> onPhoneStopped("canale musica Bluetooth fermo")
+                        STATE_PLAYING -> onPhonePlaying(L.t("canale musica Bluetooth (variante A2DP)"), false)
+                        STATE_NOT_PLAYING -> onPhoneStopped(L.t("canale musica Bluetooth fermo"))
                     }
                 }
                 ACTION_AVRCP_PLAYBACK -> {
@@ -437,24 +437,24 @@ object AudioTelefono {
                             "android.bluetooth.profile.extra.PLAYBACK_STATE", -1
                         )
                     when (avrcpState) {
-                        1 -> onPhonePlaying("AVRCP del telefono", false)
-                        0, 2 -> onPhoneStopped("AVRCP fermo")
+                        1 -> onPhonePlaying(L.t("AVRCP del telefono"), false)
+                        0, 2 -> onPhoneStopped(L.t("AVRCP fermo"))
                     }
                 }
                 ACTION_A2DP_SINK_CONN -> {
                     val state = stateExtra(intent)
                     if (state == BluetoothProfile.STATE_DISCONNECTED) {
-                        onPhoneStopped("musica Bluetooth scollegata")
+                        onPhoneStopped(L.t("musica Bluetooth scollegata"))
                     }
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED ->
-                    onPhoneStopped("telefono scollegato")
+                    onPhoneStopped(L.t("telefono scollegato"))
                 BluetoothAdapter.ACTION_STATE_CHANGED -> {
                     val state = intent.getIntExtra(
                         BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR
                     )
                     if (state == BluetoothAdapter.STATE_OFF) {
-                        onPhoneStopped("Bluetooth spento")
+                        onPhoneStopped(L.t("Bluetooth spento"))
                     }
                 }
             }
@@ -565,11 +565,11 @@ object AudioTelefono {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
             when (state?.state) {
                 PlaybackState.STATE_PLAYING -> {
-                    onPhonePlaying("sessione media Bluetooth", false)
+                    onPhonePlaying(L.t("sessione media Bluetooth"), false)
                     updateOverlayTexts()
                 }
                 PlaybackState.STATE_PAUSED, PlaybackState.STATE_STOPPED ->
-                    onPhoneStopped("sessione media Bluetooth ferma")
+                    onPhoneStopped(L.t("sessione media Bluetooth ferma"))
             }
         }
 
@@ -609,7 +609,7 @@ object AudioTelefono {
                         mc.registerCallback(mediaCallback, ui)
                         mediaControllers.add(mc)
                         if (mc.playbackState?.state == PlaybackState.STATE_PLAYING) {
-                            onPhonePlaying("sessione media Bluetooth", false)
+                            onPhonePlaying(L.t("sessione media Bluetooth"), false)
                         }
                     } catch (e: Exception) {
                     }
@@ -702,9 +702,9 @@ object AudioTelefono {
         phonePlaying = true
         phonePlayingSince = SystemClock.elapsedRealtime()
         if (role != Role.NONE) return // ripresa dentro la stessa sessione
-        saveEvent("audio telefono iniziato ($source)")
+        saveEvent(L.t("audio telefono iniziato") + " (" + source + ")")
         if (callActive()) {
-            saveEvent("audio telefono rilevato ma chiamata in corso: nessun passaggio")
+            saveEvent(L.t("audio telefono rilevato ma chiamata in corso: nessun passaggio"))
             return
         }
         val local = hooks?.localPlaying() == true
@@ -719,8 +719,8 @@ object AudioTelefono {
                 ui.postDelayed(claimDelayed, CLAIM_WAIT_BG_MS)
             }
             else -> saveEvent(
-                "audio telefono rilevato ($source), ma nessuna musica locale e " +
-                    "app non in primo piano: nessun passaggio"
+                L.t("audio telefono rilevato") + " (" + source + "), " + L.t("ma nessuna musica locale e ") +
+                    L.t("app non in primo piano: nessun passaggio")
             )
         }
         onChanged?.invoke()
@@ -729,7 +729,7 @@ object AudioTelefono {
     private fun onPhoneStopped(source: String) {
         if (!phonePlaying) return
         phonePlaying = false
-        saveEvent("audio telefono finito ($source), attendo il silenzio")
+        saveEvent(L.t("audio telefono finito") + " (" + source + "), " + L.t("attendo il silenzio"))
         ui.removeCallbacks(claimDelayed)
         if (role == Role.WAIT_CLAIM) role = Role.NONE
         if (role == Role.CLAIMER || role == Role.FOLLOWER) {
@@ -753,12 +753,12 @@ object AudioTelefono {
             // il segnale di stop era prematuro; aspetto il prossimo stop.
             if (a2dpPlayingNow() == true) {
                 phonePlaying = true
-                saveEvent("segnale di fine prematuro: il telefono sta ancora suonando")
+                saveEvent(L.t("segnale di fine prematuro: il telefono sta ancora suonando"))
                 return
             }
             when (role) {
-                Role.CLAIMER -> finishClaimer("silenzio rilevato")
-                Role.FOLLOWER -> finishFollower("release non ricevuta dall'altra app")
+                Role.CLAIMER -> finishClaimer(L.t("silenzio rilevato"))
+                Role.FOLLOWER -> finishFollower(L.t("release non ricevuta dall'altra app"))
                 else -> {
                 }
             }
@@ -771,12 +771,12 @@ object AudioTelefono {
                 if (volumeApplied && callActive()) {
                     // Chiamata partita durante il vocale: volume subito a
                     // posto e niente ripresa locale sopra la chiamata.
-                    restorePhoneVolume("chiamata in corso")
+                    restorePhoneVolume(L.t("chiamata in corso"))
                     hooks?.setLocalDuck(false)
                     hideOverlay()
                     manualOverride = true
                     wasLocalPlaying = false
-                    saveEvent("chiamata in corso durante l'audio telefono: volume ripristinato")
+                    saveEvent(L.t("chiamata in corso durante l'audio telefono: volume ripristinato"))
                 } else {
                     checkManualVolume()
                 }
@@ -802,12 +802,12 @@ object AudioTelefono {
             if (!foreground && role == Role.NONE && hooks?.localPlaying() != true) return
             when (a2dpPlayingNow()) {
                 true -> if (!phonePlaying) {
-                    onPhonePlaying("verifica A2DP (isA2dpPlaying)", true)
+                    onPhonePlaying(L.t("verifica A2DP (isA2dpPlaying)"), true)
                 }
                 false -> if (phonePlaying && role != Role.NONE &&
                     SystemClock.elapsedRealtime() - phonePlayingSince > SAFETY_STOP_GUARD_MS
                 ) {
-                    onPhoneStopped("verifica A2DP: telefono fermo")
+                    onPhoneStopped(L.t("verifica A2DP: telefono fermo"))
                 }
                 null -> {
                 }
@@ -874,11 +874,11 @@ object AudioTelefono {
                     if (phonePlaying) {
                         // Release senza fine audio rilevata da me: chiudo al
                         // silenzio, senza riprendere sopra il vocale.
-                        saveEvent("release ricevuta da " + appLabel(owner) +
-                            ": chiudo al silenzio")
+                        saveEvent(L.t("release ricevuta da ") + appLabel(owner) +
+                            L.t(": chiudo al silenzio"))
                         claimExpiry = 0L
                     } else {
-                        finishFollower("release ricevuta da " + appLabel(owner))
+                        finishFollower(L.t("release ricevuta da ") + appLabel(owner))
                     }
                 }
             }
@@ -899,8 +899,8 @@ object AudioTelefono {
         // il cambio sorgente e il volume li gestisce l'altra app.
         hooks?.setLocalDuck(true)
         wasLocalPlaying = hooks?.pauseLocal() == true
-        saveEvent("passaggio gestito da " + appLabel(owner) +
-            if (wasLocalPlaying) "; musica locale messa in pausa" else "")
+        saveEvent(L.t("passaggio gestito da ") + appLabel(owner) +
+            if (wasLocalPlaying) L.t("; musica locale messa in pausa") else "")
     }
 
     private fun finishClaimer(reason: String) {
@@ -917,16 +917,16 @@ object AudioTelefono {
         if (doReturn) {
             try {
                 hooks?.bringToFront()
-                saveReturn("richiesto ritorno a " + appName() + " ($reason)")
+                saveReturn(L.t("richiesto ritorno a ") + appName() + " ($reason)")
                 clearError()
             } catch (e: Exception) {
-                saveError("Ritorno a " + appName() + " non riuscito: " +
+                saveError(L.t("Ritorno a ") + appName() + L.t(" non riuscito: ") +
                     e.javaClass.simpleName)
             }
         } else {
             saveReturn(
-                if (manualOverride) "nessun ritorno forzato (azione manuale dell'utente)"
-                else "nessun ritorno necessario ($reason)"
+                if (manualOverride) L.t("nessun ritorno forzato (azione manuale dell'utente)")
+                else L.t("nessun ritorno necessario") + " (" + reason + ")"
             )
         }
         if (doResume) {
@@ -947,8 +947,8 @@ object AudioTelefono {
         switched = false
         wasLocalPlaying = false
         manualOverride = false
-        saveReturn("chiusura da seguace ($reason)" +
-            if (doResume) "; ripresa musica locale" else "")
+        saveReturn(L.t("chiusura da seguace") + " (" + reason + ")" +
+            if (doResume) L.t("; ripresa musica locale") else "")
         if (doResume) hooks?.resumeLocal()
         onChanged?.invoke()
     }
@@ -1030,11 +1030,11 @@ object AudioTelefono {
             appliedVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             volumeApplied = true
             saveVolumeDiag(
-                "prima $savedVolume/$max, durante l'audio telefono " +
-                    "$appliedVolume/$max (richiesto $target/$max)" +
+                L.t("prima ") + savedVolume + "/" + max + L.t(", durante l'audio telefono ") +
+                    appliedVolume.toString() + "/" + max + L.t(" (richiesto ") + target + "/" + max + ")" +
                     if (appliedVolume < target) {
-                        ": l'autoradio ha tenuto un livello più basso di " +
-                            "quello richiesto"
+                        L.t(": l'autoradio ha tenuto un livello più basso di ") +
+                            L.t("quello richiesto")
                     } else {
                         ""
                     }
@@ -1046,7 +1046,7 @@ object AudioTelefono {
             ui.postDelayed(volumeGuard, VOLUME_SETTLE_MS)
         } catch (e: Exception) {
             volumeApplied = false
-            saveVolumeDiag("gestione volume non riuscita: " + e.javaClass.simpleName)
+            saveVolumeDiag(L.t("gestione volume non riuscita: ") + e.javaClass.simpleName)
         }
     }
 
@@ -1064,9 +1064,9 @@ object AudioTelefono {
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, appliedVolume, 0)
                     val readback = am.getStreamVolume(AudioManager.STREAM_MUSIC)
                     saveVolumeDiag(
-                        "il volume era calato a $current/$volumeMax aprendo " +
-                            "la sorgente Bluetooth, riapplicato " +
-                            "$readback/$volumeMax (prima $savedVolume/$volumeMax)"
+                        L.t("il volume era calato a ") + current + "/" + volumeMax + L.t(" aprendo ") +
+                            L.t("la sorgente Bluetooth, riapplicato ") +
+                            readback.toString() + "/" + volumeMax + L.t(" (prima ") + savedVolume + "/" + volumeMax + ")"
                     )
                     appliedVolume = readback
                 } else {
@@ -1096,8 +1096,8 @@ object AudioTelefono {
         prefs?.edit()?.putInt(KEY_VOL_SAVED, current)
             ?.putInt(KEY_VOL_APPLIED, current)?.apply()
         saveVolumeDiag(
-            "volume cambiato a mano durante l'audio telefono: lasciato a " +
-                "$current/$volumeMax, non viene contrastato né annullato"
+            L.t("volume cambiato a mano durante l'audio telefono: lasciato a ") +
+                current.toString() + "/" + volumeMax + L.t(", non viene contrastato né annullato")
         )
         onChanged?.invoke()
     }
@@ -1116,8 +1116,8 @@ object AudioTelefono {
                 if (!manualVolumeAdopted && settled && current != appliedVolume) {
                     // Cambiato a mano e non ancora rilevato: resta il suo.
                     saveVolumeDiag(
-                        "volume lasciato a $current/$volumeMax " +
-                            "(cambiato a mano durante l'audio telefono)"
+                        L.t("volume lasciato a ") + current + "/" + volumeMax + " " +
+                            L.t("(cambiato a mano durante l'audio telefono)")
                     )
                 } else {
                     am.setStreamVolume(AudioManager.STREAM_MUSIC, savedVolume, 0)
@@ -1129,14 +1129,14 @@ object AudioTelefono {
                     }
                     val readback = am.getStreamVolume(AudioManager.STREAM_MUSIC)
                     saveVolumeDiag(
-                        "volume ripristinato a $readback/$volumeMax " +
-                            "(era $savedVolume/$volumeMax prima del vocale, " +
-                            "durante $appliedVolume/$volumeMax; $reason)"
+                        L.t("volume ripristinato a ") + readback + "/" + volumeMax + " " +
+                            L.t("(era ") + savedVolume + "/" + volumeMax + L.t(" prima del vocale, ") +
+                            L.t("durante ") + appliedVolume + "/" + volumeMax + "; " + reason + ")"
                     )
                 }
             }
         } catch (e: Exception) {
-            saveVolumeDiag("ripristino volume non riuscito: " + e.javaClass.simpleName)
+            saveVolumeDiag(L.t("ripristino volume non riuscito: ") + e.javaClass.simpleName)
         }
         savedVolume = -1
         appliedVolume = -1
@@ -1166,8 +1166,8 @@ object AudioTelefono {
                     )
                 }
                 saveVolumeDiag(
-                    "volume ripristinato all'avvio a $saved/$max " +
-                        "(app chiusa durante un audio telefono)"
+                    L.t("volume ripristinato all'avvio a ") + saved + "/" + max + " " +
+                        L.t("(app chiusa durante un audio telefono)")
                 )
             }
         } catch (e: Exception) {
@@ -1215,7 +1215,7 @@ object AudioTelefono {
             )
 
             val label = TextView(c)
-            label.text = "AUDIO TELEFONO"
+            label.text = L.t("AUDIO TELEFONO")
             label.setTextColor(accent)
             label.textSize = 16f
             label.typeface = Typeface.DEFAULT_BOLD
@@ -1268,7 +1268,7 @@ object AudioTelefono {
             )
 
             val back = Button(c)
-            back.text = "Torna"
+            back.text = L.t("Torna")
             back.textSize = 24f
             back.typeface = Typeface.DEFAULT_BOLD
             back.setTextColor(0xFF0B0F14.toInt())
@@ -1283,7 +1283,7 @@ object AudioTelefono {
             }
             back.setOnClickListener {
                 manualOverride = false
-                finishClaimer("tasto Torna")
+                finishClaimer(L.t("tasto Torna"))
             }
             root.addView(
                 back,
@@ -1342,11 +1342,11 @@ object AudioTelefono {
             overlayPaused = null
             overlayEq = null
             saveError(
-                "Overlay messaggio vocale non mostrato: l'autoradio ha " +
-                    "bloccato la finestra sopra le app (" +
-                    e.javaClass.simpleName + "). Durante il vocale si vede " +
-                    "l'app Bluetooth e il tasto Torna non è disponibile, ma " +
-                    "il ritorno automatico a fine audio resta attivo."
+                L.t("Overlay messaggio vocale non mostrato: l'autoradio ha ") +
+                    L.t("bloccato la finestra sopra le app (") +
+                    e.javaClass.simpleName + L.t("). Durante il vocale si vede ") +
+                    L.t("l'app Bluetooth e il tasto Torna non è disponibile, ma ") +
+                    L.t("il ritorno automatico a fine audio resta attivo.")
             )
             onChanged?.invoke()
         }
@@ -1395,11 +1395,11 @@ object AudioTelefono {
                 if (!shownArtist.isNullOrEmpty() && shownArtist != shownTitle) {
                     shownArtist
                 } else {
-                    "Audio telefono"
+                    L.t("Audio telefono")
                 }
         } else {
-            titleView.text = "Messaggio vocale in riproduzione"
-            subtitleView.text = "Audio telefono"
+            titleView.text = L.t("Messaggio vocale in riproduzione")
+            subtitleView.text = L.t("Audio telefono")
         }
         val pausedView = overlayPaused
         if (pausedView != null) {
@@ -1413,7 +1413,7 @@ object AudioTelefono {
             }
             val shownLocal = local
             if (!shownLocal.isNullOrEmpty()) {
-                pausedView.text = "In pausa: " + shownLocal
+                pausedView.text = L.t("In pausa: ") + shownLocal
                 pausedView.visibility = View.VISIBLE
             } else {
                 pausedView.text = ""
@@ -1456,20 +1456,20 @@ object AudioTelefono {
         val target = discoverBtApp()
         if (target == null) {
             switched = false
-            saveSwitch("nessuna app Bluetooth audio trovata")
+            saveSwitch(L.t("nessuna app Bluetooth audio trovata"))
             saveError(
-                "Non ho trovato un'app/sorgente Bluetooth audio apribile su " +
-                    "questa autoradio: la musica locale è in pausa, ma la " +
-                    "sorgente va cambiata a mano. Se l'app Bluetooth ha un " +
-                    "nome particolare, la diagnostica qui sopra mostra cosa " +
-                    "è stato cercato."
+                L.t("Non ho trovato un'app/sorgente Bluetooth audio apribile su ") +
+                    L.t("questa autoradio: la musica locale è in pausa, ma la ") +
+                    L.t("sorgente va cambiata a mano. Se l'app Bluetooth ha un ") +
+                    L.t("nome particolare, la diagnostica qui sopra mostra cosa ") +
+                    L.t("è stato cercato.")
             )
             return
         }
         val (pkg, label) = target
         try {
             val intent = c.packageManager.getLaunchIntentForPackage(pkg)
-                ?: throw IllegalStateException("nessuna schermata di avvio")
+                ?: throw IllegalStateException(L.t("nessuna schermata di avvio"))
             intent.addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
@@ -1478,17 +1478,17 @@ object AudioTelefono {
             c.startActivity(intent)
             switched = true
             switchedAt = System.currentTimeMillis()
-            saveSwitch("richiesta apertura sorgente Bluetooth «$label» ($pkg)")
+            saveSwitch(L.t("richiesta apertura sorgente Bluetooth") + " «" + label + "» (" + pkg + ")")
             clearError()
             showOverlay()
         } catch (e: Exception) {
             switched = false
-            saveSwitch("apertura sorgente Bluetooth «$label» ($pkg) non riuscita")
+            saveSwitch(L.t("apertura sorgente Bluetooth") + " «" + label + "» (" + pkg + ") " + L.t("non riuscita"))
             saveError(
-                "L'autoradio ha bloccato l'apertura della sorgente Bluetooth " +
+                L.t("L'autoradio ha bloccato l'apertura della sorgente Bluetooth ") +
                     "«$label» ($pkg): " + e.javaClass.simpleName +
                     (e.message?.let { " - $it" } ?: "") +
-                    ". La musica locale resta in pausa e riprende a fine vocale."
+                    L.t(". La musica locale resta in pausa e riprende a fine vocale.")
             )
         }
     }
@@ -1583,51 +1583,51 @@ object AudioTelefono {
         val sb = StringBuilder()
         sb.append(
             when {
-                !enabled -> "Stato: spento — l'audio del telefono si sente solo " +
-                    "se l'autoradio è già sulla sorgente Bluetooth."
-                !hasBtPermission() -> "Stato: attivo, ma manca il permesso " +
-                    "Bluetooth. Spegni e riaccendi l'interruttore per concederlo."
-                role == Role.CLAIMER -> "Stato: audio telefono in corso, " +
-                    "passaggio gestito da " + appName() + "."
-                role == Role.FOLLOWER -> "Stato: audio telefono in corso, " +
-                    "passaggio gestito da " + appLabel(claimerOwner) + "."
-                else -> "Stato: attivo, in ascolto dell'audio del telefono."
+                !enabled -> L.t("Stato: spento — l'audio del telefono si sente solo ") +
+                    L.t("se l'autoradio è già sulla sorgente Bluetooth.")
+                !hasBtPermission() -> L.t("Stato: attivo, ma manca il permesso ") +
+                    L.t("Bluetooth. Spegni e riaccendi l'interruttore per concederlo.")
+                role == Role.CLAIMER -> L.t("Stato: audio telefono in corso, ") +
+                    L.t("passaggio gestito da ") + appName() + "."
+                role == Role.FOLLOWER -> L.t("Stato: audio telefono in corso, ") +
+                    L.t("passaggio gestito da ") + appLabel(claimerOwner) + "."
+                else -> L.t("Stato: attivo, in ascolto dell'audio del telefono.")
             }
         )
         val btLabel = prefs?.getString(KEY_BT_LABEL, null)
         val btPkg = prefs?.getString(KEY_BT_PACKAGE, null)
-        sb.append("\nSorgente Bluetooth: ")
+        sb.append(L.t("\nSorgente Bluetooth: "))
         sb.append(
             if (btLabel != null && btPkg != null) "«$btLabel» ($btPkg)"
-            else "non ancora trovata su questa autoradio"
+            else L.t("non ancora trovata su questa autoradio")
         )
-        prefs?.getString(KEY_EVENT, null)?.let { sb.append("\nUltimo evento: ").append(it) }
-        prefs?.getString(KEY_SWITCH, null)?.let { sb.append("\nUltimo passaggio: ").append(it) }
-        prefs?.getString(KEY_RETURN, null)?.let { sb.append("\nUltimo ritorno: ").append(it) }
-        prefs?.getString(KEY_VOLUME, null)?.let { sb.append("\nVolume: ").append(it) }
+        prefs?.getString(KEY_EVENT, null)?.let { sb.append(L.t("\nUltimo evento: ")).append(it) }
+        prefs?.getString(KEY_SWITCH, null)?.let { sb.append(L.t("\nUltimo passaggio: ")).append(it) }
+        prefs?.getString(KEY_RETURN, null)?.let { sb.append(L.t("\nUltimo ritorno: ")).append(it) }
+        prefs?.getString(KEY_VOLUME, null)?.let { sb.append(L.t("\nVolume: ")).append(it) }
         val overlayOk = appCtx?.let {
             Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(it)
         } ?: false
         sb.append(
             if (overlayOk) {
-                "\nOverlay messaggio vocale: attivo (permesso concesso)."
+                L.t("\nOverlay messaggio vocale: attivo (permesso concesso).")
             } else {
-                "\nOverlay messaggio vocale: non attivo, manca il permesso " +
-                    "«Visualizza sopra altre app»: durante il vocale si vede " +
-                    "l'app Bluetooth dell'autoradio. Concedilo col pulsante qui sotto."
+                L.t("\nOverlay messaggio vocale: non attivo, manca il permesso ") +
+                    L.t("«Visualizza sopra altre app»: durante il vocale si vede ") +
+                    L.t("l'app Bluetooth dell'autoradio. Concedilo col pulsante qui sotto.")
             }
         )
         sb.append(
-            "\nSe il livello qui sopra risulta alzato ma il vocale resta " +
-                "basso, il calo è nel guadagno della sorgente Bluetooth " +
-                "dell'autoradio (firmware/MCU), che un'app normale non può " +
-                "comandare: in quel caso alza il volume della sorgente " +
-                "Bluetooth dalle impostazioni audio dell'autoradio, se c'è."
+            L.t("\nSe il livello qui sopra risulta alzato ma il vocale resta ") +
+                L.t("basso, il calo è nel guadagno della sorgente Bluetooth ") +
+                L.t("dell'autoradio (firmware/MCU), che un'app normale non può ") +
+                L.t("comandare: in quel caso alza il volume della sorgente ") +
+                L.t("Bluetooth dalle impostazioni audio dell'autoradio, se c'è.")
         )
         if (prefs?.getBoolean(KEY_MEDIA_SIGNAL, true) == false) {
             sb.append(
-                "\nSegnale sessioni media non disponibile (manca l'accesso " +
-                    "alle notifiche): restano i segnali Bluetooth A2DP/AVRCP."
+                L.t("\nSegnale sessioni media non disponibile (manca l'accesso ") +
+                    L.t("alle notifiche): restano i segnali Bluetooth A2DP/AVRCP.")
             )
         }
         return sb.toString()

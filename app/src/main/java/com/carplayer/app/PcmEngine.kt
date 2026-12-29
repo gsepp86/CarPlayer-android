@@ -126,8 +126,8 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
             if (uri.scheme == "content") {
                 // su USB il percorso file dà EACCES: il descrittore del provider no
                 afd = ctx.contentResolver.openAssetFileDescriptor(uri, "r")
-                    ?: throw IOException("file non accessibile")
-                val fd = afd.fileDescriptor ?: throw IOException("descrittore nullo")
+                    ?: throw IOException(L.t("file non accessibile"))
+                val fd = afd.fileDescriptor ?: throw IOException(L.t("descrittore nullo"))
                 ex.setDataSource(fd, afd.startOffset, afd.length)
             } else {
                 ex.setDataSource(source)
@@ -141,19 +141,19 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
                 if (m.startsWith("audio/")) { trackIndex = i; found = f; break }
             }
             val format = found
-            if (trackIndex < 0 || format == null) throw IOException("nessuna traccia audio")
+            if (trackIndex < 0 || format == null) throw IOException(L.t("nessuna traccia audio"))
             ex.selectTrack(trackIndex)
 
             duration = if (format.containsKey(MediaFormat.KEY_DURATION))
                 (format.getLong(MediaFormat.KEY_DURATION) / 1000L).toInt() else 0
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: throw IOException("MIME assente")
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: throw IOException(L.t("MIME assente"))
             rate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE))
                 format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
             val ch = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT))
                 format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
             val mask = channelMask(ch)
             val min = AudioTrack.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
-            if (min <= 0) throw IOException("uscita PCM non disponibile")
+            if (min <= 0) throw IOException(L.t("uscita PCM non disponibile"))
             if (!alive(gen)) return
 
             codec = MediaCodec.createDecoderByType(mime)

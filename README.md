@@ -4,6 +4,8 @@
 
 Lettore musicale offline per android con interfaccia semplice e tasti grandi per facilitare l'uso in auto
 
+🌐 **Lingua:** interfaccia in **italiano e inglese**, selezionabile nelle Impostazioni (ingranaggio) > Lingua. Predefinito: italiano.
+
 
 #### Se vuoi sostenere il mio lavoro, premi il pulsante qui sotto per donare una somma a tua scelta. 
 #### Ti ringrazio se lo farai! 😉

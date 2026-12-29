@@ -92,18 +92,18 @@ object SincronizzazioneCP {
     /** Riga discreta in impostazioni > Telefono Bluetooth. */
     fun statusText(ctx: Context): String = when {
         !twinInstalled(ctx) ->
-            "Sincronizzazione: $TWIN_NAME non è installata, " +
-                "queste impostazioni valgono solo in CarPlayer."
+            L.t("Sincronizzazione: ") + TWIN_NAME + L.t(" non è installata, ") +
+                L.t("queste impostazioni valgono solo in CarPlayer.")
         stato == STATO_SINCRONIZZATO ->
-            "Sincronizzato con $TWIN_NAME: cambiando questi interruttori " +
-                "qui cambiano anche là, e viceversa. Il permesso overlay " +
-                "resta da concedere in ciascuna app."
+            L.t("Sincronizzato con ") + TWIN_NAME + L.t(": cambiando questi interruttori ") +
+                L.t("qui cambiano anche là, e viceversa. Il permesso overlay ") +
+                L.t("resta da concedere in ciascuna app.")
         stato == STATO_GEMELLA_VECCHIA ->
-            "$TWIN_NAME è installata ma è una versione senza " +
-                "sincronizzazione: aggiorna anche quella per allineare " +
-                "questi interruttori. Intanto valgono solo qui."
+            TWIN_NAME + L.t(" è installata ma è una versione senza ") +
+                L.t("sincronizzazione: aggiorna anche quella per allineare ") +
+                L.t("questi interruttori. Intanto valgono solo qui.")
         else ->
-            "Sincronizzazione con $TWIN_NAME: verifica in corso…"
+            L.t("Sincronizzazione con ") + TWIN_NAME + L.t(": verifica in corso…")
     }
 
     // ------------------------------------------------------------ valori locali

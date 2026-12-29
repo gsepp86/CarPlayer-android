@@ -4,7 +4,7 @@
 
 Offline music player for Android head units (and phones) with a simple interface and big buttons for use in the car.
 
-🌐 **Language:** the program interface is currently in **Italian only** (no English interface yet). This README is in English so you can understand the project.
+🌐 **Language:** the program interface is available in **Italian and English** — choose it in Settings (gear icon) > Language. Italian is the default.
 
 ![Screenshot](preview/anteprima-orizzontale.png)
 

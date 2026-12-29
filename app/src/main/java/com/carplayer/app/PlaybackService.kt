@@ -174,7 +174,7 @@ class PlaybackService : Service() {
         try {
             audio.isSpeakerphoneOn = !audio.isSpeakerphoneOn
         } catch (e: Exception) {
-            lastError = "Vivavoce non disponibile"
+            lastError = L.t("Vivavoce non disponibile")
         }
     }
 
@@ -206,6 +206,7 @@ class PlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        L.init(this)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         route = AudioRoute(this)
         route.setSink(Prefs.int(this, "outSink"))
@@ -231,7 +232,7 @@ class PlaybackService : Service() {
 
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Riproduzione", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL, L.t("Riproduzione"), NotificationManager.IMPORTANCE_LOW)
             )
         }
         main.postDelayed(callWatch, 1200)
@@ -379,7 +380,7 @@ class PlaybackService : Service() {
             return SearchedResult.SAME_CONTEXT
         }
         val prevContext = queueContext ?: QueueContext(
-            File(cur.folder).name.ifBlank { "cartella precedente" }, cur.folder, false
+            File(cur.folder).name.ifBlank { L.t("cartella precedente") }, cur.folder, false
         )
         searchReturn = SearchReturn(
             queue = queue,
@@ -472,7 +473,7 @@ class PlaybackService : Service() {
         ensureAudible()
         applyVolume()
         playing = engine?.start() ?: false
-        if (!playing) lastError = "Avvio rifiutato dal motore"
+        if (!playing) lastError = L.t("Avvio rifiutato dal motore")
         pushState()
     }
 
@@ -573,7 +574,7 @@ class PlaybackService : Service() {
     /** Elenco per le impostazioni: prima l'automatico, poi le uscite disponibili. */
     fun outputOptions(): List<Pair<Int, String>> {
         val l = ArrayList<Pair<Int, String>>()
-        l.add(AudioRoute.AUTO to "Automatico (consigliato)")
+        l.add(AudioRoute.AUTO to L.t("Automatico (consigliato)"))
         for (d in route.outputs()) l.add(d.id to route.labelOf(d))
         return l
     }
@@ -689,7 +690,7 @@ class PlaybackService : Service() {
                 )
             )
         } catch (e: Exception) {
-            lastError = "Schermata chiamata non aperta"
+            lastError = L.t("Schermata chiamata non aperta")
         }
     }
 
@@ -708,7 +709,7 @@ class PlaybackService : Service() {
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HEADSETHOOK))
             audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_HEADSETHOOK))
         } catch (e: Exception) {
-            lastError = "Tasto chiamata non disponibile"
+            lastError = L.t("Tasto chiamata non disponibile")
         }
     }
 
@@ -753,7 +754,7 @@ class PlaybackService : Service() {
         try {
             e.load(source, startMs)
         } catch (ex: Exception) {
-            handleEngineError(ex.message ?: "caricamento")
+            handleEngineError(ex.message ?: L.t("caricamento"))
         }
     }
 
@@ -768,7 +769,7 @@ class PlaybackService : Service() {
             requestFocus()
             ensureAudible()
             playing = engine?.start() ?: false
-            if (!playing) lastError = "Avvio rifiutato dal motore"
+            if (!playing) lastError = L.t("Avvio rifiutato dal motore")
         } else {
             playing = false
         }
@@ -1006,13 +1007,13 @@ class PlaybackService : Service() {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(playing)
-            .addAction(R.drawable.ic_prev, "Precedente", actionIntent(ACTION_PREV))
+            .addAction(R.drawable.ic_prev, L.t("Precedente"), actionIntent(ACTION_PREV))
             .addAction(
                 if (playing) R.drawable.ic_pause else R.drawable.ic_play,
-                if (playing) "Pausa" else "Play",
+                if (playing) L.t("Pausa") else "Play",
                 actionIntent(ACTION_TOGGLE)
             )
-            .addAction(R.drawable.ic_next, "Successivo", actionIntent(ACTION_NEXT))
+            .addAction(R.drawable.ic_next, L.t("Successivo"), actionIntent(ACTION_NEXT))
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(session.sessionToken)

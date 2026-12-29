@@ -45,7 +45,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
         /** Nomi mostrati nelle impostazioni, nello stesso ordine degli stili. */
         val STYLE_NAMES =
-            arrayOf("Disco in vinile", "Cassetta", "Equalizzatore", "Onda", "Fumo colorato")
+            arrayOf(L.t("Disco in vinile"), L.t("Cassetta"), L.t("Equalizzatore"), L.t("Onda"), L.t("Fumo colorato"))
     }
 
     private val density = resources.displayMetrics.density

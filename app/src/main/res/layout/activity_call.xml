@@ -45,7 +45,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:letterSpacing="0.12"
-                android:text="CHIAMATA IN CORSO"
+                android:text="@string/call_in_progress"
                 android:textColor="@color/accent"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -74,7 +74,7 @@
                     android:paddingTop="10dp"
                     android:paddingEnd="18dp"
                     android:paddingBottom="10dp"
-                    android:text="RISPONDI"
+                    android:text="@string/call_answer"
                     android:textSize="14sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -92,7 +92,7 @@
                     android:paddingTop="10dp"
                     android:paddingEnd="18dp"
                     android:paddingBottom="10dp"
-                    android:text="VIVAVOCE"
+                    android:text="@string/call_speaker"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -107,7 +107,7 @@
                     android:paddingTop="10dp"
                     android:paddingEnd="18dp"
                     android:paddingBottom="10dp"
-                    android:text="SCHERMATA TELEFONO"
+                    android:text="@string/call_phone_screen"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -125,7 +125,7 @@
                 android:paddingTop="16dp"
                 android:paddingEnd="28dp"
                 android:paddingBottom="16dp"
-                android:text="CHIUDI E TORNA ALLA MUSICA"
+                android:text="@string/call_hangup_music"
                 android:textColor="#FFFFFF"
                 android:textSize="18sp"
                 android:textStyle="bold" />

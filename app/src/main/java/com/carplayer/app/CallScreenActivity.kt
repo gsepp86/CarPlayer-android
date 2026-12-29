@@ -85,6 +85,10 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
         }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(L.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         accent = Themes.accent(this)
@@ -141,7 +145,7 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
         stylePill(btnAnswer, accent)
         stylePill(btnSpeaker, accent)
         stylePill(btnShowPhone, 0xFFD4DBE5.toInt())
-        tvHint.text = "chiudi = termina la chiamata e torna alla musica"
+        tvHint.text = L.t("chiudi = termina la chiamata e torna alla musica")
 
         btnHangup.setOnClickListener {
             svc?.endCall()
@@ -195,7 +199,7 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
             })
         }
         val label = TextView(this).apply {
-            text = "  AUDIO IN PAUSA"
+            text = L.t("  AUDIO IN PAUSA")
             setTextColor(0xFFD4DBE5.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Fonts.legible(this@CallScreenActivity)
@@ -260,15 +264,15 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
             val label = CallInfo.label(this)
             tvCaller.text = label ?: ""
             tvCaller.visibility = if (label.isNullOrBlank()) View.GONE else View.VISIBLE
-            tvCallState.text = if (s.ringingNow) "CHIAMATA IN ARRIVO" else "CHIAMATA IN CORSO"
+            tvCallState.text = if (s.ringingNow) L.t("CHIAMATA IN ARRIVO") else L.t("CHIAMATA IN CORSO")
             tvTimer.text = if (s.ringingNow) "" else fmt(System.currentTimeMillis() - s.callStartedAtMs)
             btnAnswer.visibility = if (s.ringingNow) View.VISIBLE else View.GONE
             btnSpeaker.visibility = if (s.speakerAvailable) View.VISIBLE else View.GONE
-            btnSpeaker.text = if (s.speakerOn) "VIVAVOCE  ON" else "VIVAVOCE"
+            btnSpeaker.text = if (s.speakerOn) L.t("VIVAVOCE  ON") else L.t("VIVAVOCE")
         }
 
         val t = s.current
-        tvTrack.text = t?.title ?: "Nessun brano"
+        tvTrack.text = t?.title ?: L.t("Nessun brano")
         tvTrackArtist.text = t?.let {
             it.artist.takeIf { a -> a.isNotBlank() } ?: Library.folderLabel(it.folder, null)
         } ?: ""
@@ -286,11 +290,11 @@ class CallScreenActivity : Activity(), PlaybackService.Listener {
         if (s.playing) {
             barBase = 10
             barAmp = 14
-            tvAudioState.text = "CHIAMATA IN CORSO · AUDIO ABBASSATO"
+            tvAudioState.text = L.t("CHIAMATA IN CORSO · AUDIO ABBASSATO")
         } else {
             barBase = 4
             barAmp = 6
-            tvAudioState.text = "CHIAMATA IN CORSO · AUDIO IN PAUSA"
+            tvAudioState.text = L.t("CHIAMATA IN CORSO · AUDIO IN PAUSA")
         }
     }
 

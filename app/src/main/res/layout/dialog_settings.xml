@@ -15,7 +15,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:letterSpacing="0.15"
-            android:text="ASPETTO"
+            android:text="@string/set_appearance"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Colore principale"
+            android:text="@string/set_main_colour"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -46,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Sfondo"
+            android:text="@string/set_background"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -68,7 +68,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Animazione laterale"
+            android:text="@string/set_side_animation"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -83,9 +83,25 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/set_language"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/langBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="USCITA AUDIO"
+            android:text="@string/set_audio_output"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -101,7 +117,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Automatico usa l'instradamento di Android, come i lettori del Play Store. Se non si sente nulla, prova una delle altre uscite."
+            android:text="@string/set_audio_output_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -110,7 +126,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="CHIAMATE"
+            android:text="@string/set_calls"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -124,7 +140,7 @@
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingEnd="16dp"
-            android:text="●  Schermata chiamata a tutto schermo"
+            android:text="@string/set_call_screen"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -132,7 +148,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Al posto della schermata del telefono CarPlayer mostra la sua: a sinistra chi chiama (nome o numero, senza il tuo numero), a destra il brano in pausa, il vivavoce e il tasto grande CHIUDI che riporta alla musica. Usa il permesso «Visualizza sopra altre app»."
+            android:text="@string/set_call_screen_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -145,7 +161,7 @@
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingEnd="16dp"
-            android:text="○  Nome e numero della chiamata (accesso notifiche)"
+            android:text="@string/set_call_name"
             android:textColor="@color/gray"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -153,7 +169,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Un'app normale non può leggere la chiamata: il nome o il numero arriva dalla notifica della chiamata, quindi serve attivare «Accesso alle notifiche» per CarPlayer nella pagina che si apre toccando la voce sopra."
+            android:text="@string/set_call_name_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -166,7 +182,7 @@
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingEnd="16dp"
-            android:text="○  Nascondi il mio numero (permesso Telefono)"
+            android:text="@string/set_hide_number"
             android:textColor="@color/gray"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -174,7 +190,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Durante i vocali la chiamata risulta sul tuo numero: con questo permesso CarPlayer legge il numero dell'autoradio e, se coincide, non lo mostra a vuoto."
+            android:text="@string/set_hide_number_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -183,7 +199,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="TELEFONO BLUETOOTH"
+            android:text="@string/set_bt_phone"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -196,7 +212,7 @@
             android:layout_marginTop="8dp"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
-            android:text="Disattiva chiamate (solo musica Bluetooth)"
+            android:text="@string/set_hfp_off"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -204,7 +220,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Disattiva il canale vivavoce (HFP) dell'autoradio lasciando attiva la musica Bluetooth: i vocali WhatsApp usano il microfono del telefono. Finché è attivo, le telefonate non vanno in vivavoce sull'autoradio."
+            android:text="@string/set_hfp_off_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -235,7 +251,7 @@
             android:layout_marginTop="14dp"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
-            android:text="Audio telefono nelle casse"
+            android:text="@string/set_phone_audio"
             android:textColor="#FFFFFF"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -243,7 +259,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Quando il telefono riproduce un vocale o audio Bluetooth, l'autoradio passa da sola alla sorgente Bluetooth e poi torna indietro. Durante il vocale la traccia locale si abbassa e il volume Bluetooth si alza, poi tutto torna com'era."
+            android:text="@string/set_phone_audio_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -272,7 +288,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:lineSpacingExtra="4dp"
-            android:text="Overlay messaggio vocale: durante il vocale CarPlayer copre l'app Bluetooth dell'autoradio con una schermata grande (titolo o «Messaggio vocale in riproduzione», animazione e tasto Torna). Serve il permesso «Visualizza sopra altre app»."
+            android:text="@string/set_overlay_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -287,7 +303,7 @@
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingEnd="16dp"
-            android:text="○  Consenti overlay"
+            android:text="@string/set_allow_overlay"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -306,7 +322,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="DIAGNOSTICA"
+            android:text="@string/set_diagnostics"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -328,7 +344,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:paddingEnd="16dp"
-            android:text="▶ Prova audio (tono 1,5 s)"
+            android:text="@string/set_test_audio"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -338,7 +354,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="PREFERITI"
+            android:text="@string/set_favourites"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -352,7 +368,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:paddingEnd="16dp"
-            android:text="⬇ Salva playlist dei cuori (.m3u)"
+            android:text="@string/set_export_favourites"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -365,7 +381,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:paddingEnd="16dp"
-            android:text="⬆ Ripristina playlist dei cuori"
+            android:text="@string/set_import_favourites"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -374,7 +390,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Il file .m3u contiene i percorsi dei brani: dopo una disinstallazione riimportalo da qui."
+            android:text="@string/set_favourites_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -383,7 +399,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="AGGIORNAMENTO"
+            android:text="@string/set_update"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -406,7 +422,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:paddingEnd="16dp"
-            android:text="⟳ Controlla aggiornamenti"
+            android:text="@string/set_check_updates"
             android:textColor="@color/gray"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -414,7 +430,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="CarPlayer controlla l'ultima versione pubblicata, scarica l'APK e apre l'installazione di Android: non serve andare su GitHub. Serve la connessione. Al primo aggiornamento Android chiede di consentire l'installazione delle app da CarPlayer."
+            android:text="@string/set_update_hint"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -423,7 +439,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:letterSpacing="0.15"
-            android:text="INFO"
+            android:text="@string/set_info"
             android:textColor="@color/accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -433,7 +449,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:lineSpacingExtra="4dp"
-            android:text="CarPlayer CP\ncreato da Peppe CP in collaborazione con IA"
+            android:text="@string/set_info_text"
             android:textColor="#FFFFFF"
             android:textSize="16sp" />
 
@@ -442,7 +458,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="4dp"
-            android:text="Se vuoi contribuire al mio lavoro, qui sotto trovi il pulsante per offrirmi un piccolo regalo: apprezzo il gesto ;-)"
+            android:text="@string/set_donate_text"
             android:textColor="@color/text_soft"
             android:textSize="14sp" />
 
@@ -455,7 +471,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:paddingEnd="16dp"
-            android:text="Contribuisci via PayPal"
+            android:text="@string/set_donate_button"
             android:textColor="@color/accent"
             android:textSize="16sp"
             android:textStyle="bold" />

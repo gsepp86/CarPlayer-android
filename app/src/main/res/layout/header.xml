@@ -54,7 +54,7 @@
                 android:layout_marginStart="@dimen/gap"
                 android:letterSpacing="0.1"
                 android:maxLines="1"
-                android:text="IN PAUSA"
+                android:text="@string/status_paused"
                 android:textColor="#FFFFFF"
                 android:textSize="@dimen/status_sp" />
         </LinearLayout>
@@ -75,7 +75,7 @@
                 android:layout_height="@dimen/search_btn"
                 android:layout_marginEnd="@dimen/gap"
                 android:background="@drawable/bg_pill"
-                android:contentDescription="Cerca un brano"
+                android:contentDescription="@string/search_cd"
                 android:elevation="4dp"
                 android:padding="@dimen/search_pad"
                 android:scaleType="fitCenter"
