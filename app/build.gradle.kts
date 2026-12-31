@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,7 +23,7 @@ android {
             // dai secret GitHub Actions (variabili ambiente), in locale da
             // keystore.properties nella radice del progetto (mai versionato,
             // vedi README). Stessa chiave di sempre: la firma non cambia.
-            val props = java.util.Properties()
+            val props = Properties()
             val propsFile = rootProject.file("keystore.properties")
             if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
             fun segreto(env: String, prop: String): String? =
