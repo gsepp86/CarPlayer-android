@@ -54,3 +54,16 @@ Scarica l'APK dagli artifact.
 
 Poi copia l'APK sull'autoradio (USB) e installalo (serve consentire le "origini sconosciute").
 
+
+## Compilare in locale (firma)
+
+La chiave di firma non è nel repository. Per compilare la release sul proprio PC, tieni la tua copia privata del file `.jks` fuori dal progetto e crea nella radice un file `keystore.properties` (mai da pubblicare, già in `.gitignore`) così:
+
+```properties
+storeFile=/percorso/privato/carplayer.jks
+storePassword=la-tua-password
+keyAlias=carplayer
+keyPassword=la-tua-password
+```
+
+In alternativa usa le variabili ambiente `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (è il modo usato da GitHub Actions con i secret del repository).

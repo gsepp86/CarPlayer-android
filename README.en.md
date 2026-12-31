@@ -30,3 +30,16 @@ If you would like to support my work, press the button below to donate an amount
 ## License
 
 MIT © Peppe CP. Created by Peppe CP with the help of AI.
+
+## Building locally (signing)
+
+The signing key is not in the repository. To build the release on your own PC, keep your private copy of the `.jks` file outside the project and create a `keystore.properties` file in the project root (never publish it; already in `.gitignore`):
+
+```properties
+storeFile=/private/path/carplayer.jks
+storePassword=your-password
+keyAlias=carplayer
+keyPassword=your-password
+```
+
+Alternatively use the `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` environment variables (the way GitHub Actions uses repository secrets).

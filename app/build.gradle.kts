@@ -17,10 +17,20 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("carplayer.jks")
-            storePassword = "carplayer"
-            keyAlias = "carplayer"
-            keyPassword = "carplayer"
+            // Chiave e password NON stanno nel repository: in CI arrivano
+            // dai secret GitHub Actions (variabili ambiente), in locale da
+            // keystore.properties nella radice del progetto (mai versionato,
+            // vedi README). Stessa chiave di sempre: la firma non cambia.
+            val props = java.util.Properties()
+            val propsFile = rootProject.file("keystore.properties")
+            if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
+            fun segreto(env: String, prop: String): String? =
+                System.getenv(env) ?: props.getProperty(prop)
+            val store = segreto("KEYSTORE_FILE", "storeFile")
+            if (store != null) storeFile = file(store)
+            storePassword = segreto("KEYSTORE_PASSWORD", "storePassword")
+            keyAlias = segreto("KEY_ALIAS", "keyAlias")
+            keyPassword = segreto("KEY_PASSWORD", "keyPassword")
         }
     }
 

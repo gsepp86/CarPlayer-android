@@ -1,0 +1,4 @@
+# Chiave di firma e credenziali: mai nel repository
+*.jks
+*.keystore
+keystore.properties
