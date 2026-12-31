@@ -19,16 +19,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.5
+      - name: Prepara chiave di firma dai secret
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Secret KEYSTORE_BASE64 mancante" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/carplayer.jks"
       - name: Compila APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/carplayer.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
+      - name: Cancella chiave temporanea
+        if: always()
+        run: rm -f "$RUNNER_TEMP/carplayer.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: CarPlayer-apk
           path: app/build/outputs/apk/release/*.apk
-
-      # Ogni build pubblica l'APK nella release con il numero di versione
-      # dell'app (versione 3.9 -> tag v3.9). Se la release non c'è la crea.
-      # L'aggiornamento dentro l'app legge questa release e scarica l'APK.
       - name: Pubblica l'APK nella release
         env:
           GH_TOKEN: ${{ github.token }}
