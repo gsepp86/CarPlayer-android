@@ -125,6 +125,9 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val note = ctx.getDrawable(R.drawable.ic_note)
     private var cover: Bitmap? = null
     private var spinning = false
+    /** Dito sul vinile (scratch DJ): la rotazione segue la mano, non l'animator. */
+    private var scratching = false
+    private var scratchBaseRotation = 0f
     private var style = STYLE_VINYL
     private var accent = 0xFF3DDC97.toInt()
 
@@ -175,6 +178,8 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     fun setStyle(s: Int) {
         val n = s.coerceIn(0, STYLE_NAMES.lastIndex)
         if (n == style) return
+        // cambio stile (cassetta compresa): niente scratch residuo sulla vista
+        scratching = false
         style = n
         rebuild()
         applySpin()
@@ -182,6 +187,40 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     fun currentStyle(): Int = style
+
+    /**
+     * Inizio scratch, solo vinile: ferma l'animator e ricorda l'angolo attuale,
+     * così il disco resta sotto il dito senza salti. Gli altri stili non si toccano.
+     */
+    fun beginScratch() {
+        if (style != STYLE_VINYL) return
+        scratching = true
+        scratchBaseRotation = rotation
+        if (spin.isStarted) spin.pause()
+    }
+
+    /** Rotazione del vinile durante lo scratch: delta totale in gradi dal tocco. */
+    fun scratchTo(deltaDegrees: Float) {
+        if (!scratching || style != STYLE_VINYL) return
+        rotation = scratchBaseRotation + deltaDegrees
+    }
+
+    /**
+     * Fine scratch: l'animator riparte dall'angolo lasciato dal dito (niente
+     * salto indietro), girando solo se la musica sta suonando; in pausa il
+     * disco resta fermo in quella posizione.
+     */
+    fun endScratch() {
+        if (!scratching) return
+        scratching = false
+        if (style != STYLE_VINYL || !isAttachedToWindow) return
+        val normalized = ((rotation % 360f) + 360f) % 360f
+        rotation = normalized
+        if (!spin.isStarted) spin.start()
+        spin.pause()
+        spin.currentPlayTime = (normalized / 360f * spin.duration).toLong()
+        if (spinning) spin.resume() else spin.pause()
+    }
 
     /** Colore del tema scelto dalle impostazioni. */
     fun setAccent(c: Int) {
@@ -206,6 +245,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
     private fun applySpin() {
         if (!isAttachedToWindow) return
+        if (scratching && style == STYLE_VINYL) return // comanda il dito
         if (style == STYLE_VINYL) {
             removeCallbacks(frames)
             if (!spin.isStarted) spin.start()
@@ -229,6 +269,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
     override fun onDetachedFromWindow() {
         removeCallbacks(frames)
+        scratching = false
         spin.cancel()
         super.onDetachedFromWindow()
     }

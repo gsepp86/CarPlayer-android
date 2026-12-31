@@ -64,6 +64,8 @@ import java.text.Normalizer
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -78,6 +80,24 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private var bgStyle = 0
     private var styleStart = 0
     private var sideAnim = DiscView.STYLE_VINYL
+    /** Scratch DJ sul vinile: interruttore Impostazioni, spento di partenza. */
+    private var scratchEnabled = false
+    // gesto scratch in corso: tocco sul disco da distinguere dal tap play/pausa
+    private var scratchDown = false
+    private var scratching = false
+    private var scratchCancelled = false
+    private var scratchPointerId = -1
+    private var scratchDownX = 0f
+    private var scratchDownY = 0f
+    private var scratchLastAngle: Float? = null
+    private var scratchTotalDeg = 0f
+    private var scratchStartPos = 0
+    private var scratchStartPath: String? = null
+    private var scratchTargetPos = 0
+    private var scratchSpeed = 0f
+    private var scratchLastMoveAt = 0L
+    private var scratchLastSentAt = 0L
+
     private val reqExport = 501
     private val reqImport = 502
     private val reqPhone = 503
@@ -157,6 +177,17 @@ class MainActivity : Activity(), PlaybackService.Listener {
     private lateinit var stripBox: LinearLayout
     private val adapter = TrackAdapter()
     private val ui = Handler(Looper.getMainLooper())
+    /** Aggiorna audio scratch circa ogni 50 ms anche a mano ferma (velocità cala). */
+    private val scratchTick = object : Runnable {
+        override fun run() {
+            if (!scratching) return
+            val now = System.currentTimeMillis()
+            if (now - scratchLastMoveAt > 80L) scratchSpeed *= 0.55f
+            svc?.scratchTo(scratchTargetPos, scratchSpeed)
+            scratchLastSentAt = now
+            ui.postDelayed(this, 50L)
+        }
+    }
 
     // ---- pannello di destra: si nasconde con uno swipe e la parte restante si allarga
     private var rightCol: View? = null
@@ -286,6 +317,8 @@ class MainActivity : Activity(), PlaybackService.Listener {
         // animazione laterale scelta nelle impostazioni (disco, cassetta, …)
         sideAnim = Prefs.int(this, "sideAnim", DiscView.STYLE_VINYL)
         disc.setStyle(sideAnim)
+        // scratch solo locale a CarPlayer: non sincronizzato con CarLauncherCP
+        scratchEnabled = Prefs.bool(this, "scratchDj", false)
         // il fumo colorato prende il ritmo dal livello del suono del servizio
         disc.levelProvider = { svc?.level ?: 0f }
 
@@ -316,6 +349,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         showList?.setOnClickListener { setListHidden(false) }
 
         disc.setOnClickListener { svc?.togglePlay() }
+        setupDiscScratch()
         btnPlay.setOnClickListener { svc?.togglePlay() }
         findViewById<View>(R.id.btnNext).setOnClickListener { svc?.next() }
         findViewById<View>(R.id.btnPrev).setOnClickListener { svc?.prev() }
@@ -410,6 +444,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     }
 
     override fun onStop() {
+        endScratchGesture()
         AudioTelefono.setForeground(false)
         ui.removeCallbacks(ticker)
         svc?.setUiVisible(false)
@@ -418,6 +453,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
     }
 
     override fun onDestroy() {
+        endScratchGesture()
         // L'impostazione Telefono Bluetooth è persistente: alla chiusura non
         // si riattiva niente, si smettono solo ascolti e verifiche.
         SincronizzazioneCP.removeListener(syncListener)
@@ -1337,6 +1373,10 @@ class MainActivity : Activity(), PlaybackService.Listener {
 
     private fun render() {
         val s = svc ?: return
+        if (scratching && (s.current?.path != scratchStartPath || !s.scratchActive)) {
+            // brano cambiato sotto il dito: chiudi il gesto, niente tap al rilascio
+            cancelScratchGesture()
+        }
         // Ritorno automatico dal brano cercato (o tocco su un altro brano
         // della sua coda): la vista segue il contesto ora in riproduzione.
         if (s.contextToken != lastContextToken) {
@@ -1444,6 +1484,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
      * dal bordo destro (o tocco sulla linguetta) per riportarla.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (scratching) return super.dispatchTouchEvent(ev) // comanda il disco
         val panel = searchPanel
         if (panel != null && panel.visibility == View.VISIBLE &&
             inside(panel, ev.x, ev.y)
@@ -1476,7 +1517,12 @@ class MainActivity : Activity(), PlaybackService.Listener {
                         setListHidden(true)
                         // se il tocco cade sul disco chiude solo la tendina:
                         // la musica non si mette in pausa
-                        if (inside(disc, ev.x, ev.y)) return true
+                        if (inside(disc, ev.x, ev.y)) {
+                            // tocco consumato dalla tendina: nessun tap/scratch
+                            scratchDown = false
+                            scratchCancelled = false
+                            return true
+                        }
                     }
                 }
             }
@@ -1491,6 +1537,162 @@ class MainActivity : Activity(), PlaybackService.Listener {
         val m = 6f * dp
         return x >= p[0] - m && x <= p[0] + v.width + m &&
             y >= p[1] - m && y <= p[1] + v.height + m
+    }
+
+    // ---------------------------------------------------------------- scratch DJ
+
+    /**
+     * Scratch opzionale, solo vista disco in vinile: tap breve = play/pausa come
+     * sempre; trascinamento in cerchio oltre soglia = scratch (un giro circa
+     * 3 s di brano). Cassetta e altri stili non entrano mai qui: il tocco resta
+     * il normale click. L'interruttore può restare acceso cambiando stile e
+     * si riattiva tornando al disco.
+     */
+    private fun setupDiscScratch() {
+        disc.setOnTouchListener { v, ev ->
+            if (!scratchEnabled || disc.currentStyle() != DiscView.STYLE_VINYL ||
+                svc?.current == null
+            ) {
+                if (scratching) endScratchGesture()
+                return@setOnTouchListener false // click normale (play/pausa)
+            }
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    scratchDown = true
+                    scratching = false
+                    scratchCancelled = false
+                    scratchPointerId = ev.getPointerId(0)
+                    // coordinate schermo: quelle locali ruotano col disco
+                    scratchDownX = ev.rawX
+                    scratchDownY = ev.rawY
+                    scratchLastAngle = discAngle(v, ev.x, ev.y)
+                    scratchTotalDeg = 0f
+                    scratchStartPos = svc?.positionMs ?: 0
+                    scratchStartPath = svc?.current?.path
+                    scratchTargetPos = scratchStartPos
+                    scratchSpeed = 0f
+                    scratchLastMoveAt = System.currentTimeMillis()
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // secondo dito: gesto annullato, niente tap al rilascio
+                    cancelScratchGesture()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!scratchDown || scratchCancelled) return@setOnTouchListener true
+                    val idx = ev.findPointerIndex(scratchPointerId)
+                    if (idx < 0) return@setOnTouchListener true
+                    val x = ev.getX(idx)
+                    val y = ev.getY(idx)
+                    val now = System.currentTimeMillis()
+                    val angle = discAngle(v, x, y)
+                    var deltaDeg = 0f
+                    if (angle != null) {
+                        val last = scratchLastAngle
+                        if (last != null) {
+                            deltaDeg = angle - last
+                            while (deltaDeg > 180f) deltaDeg -= 360f
+                            while (deltaDeg < -180f) deltaDeg += 360f
+                            scratchTotalDeg += deltaDeg
+                        }
+                        scratchLastAngle = angle
+                    }
+                    val moved = hypot(ev.rawX - scratchDownX, ev.rawY - scratchDownY)
+                    if (!scratching &&
+                        (moved > 20f * dp || abs(scratchTotalDeg) > 15f)
+                    ) {
+                        scratching = true
+                        disc.beginScratch()
+                        svc?.beginScratch()
+                        ui.removeCallbacks(scratchTick)
+                        ui.postDelayed(scratchTick, 50L)
+                    }
+                    if (scratching) {
+                        val dtMs = (now - scratchLastMoveAt).coerceIn(8L, 120L)
+                        if (deltaDeg != 0f) {
+                            // giri al secondo * 3 s/giro = velocità di riproduzione
+                            val instant = (deltaDeg / 360f) * 3000f / dtMs
+                            scratchSpeed = (scratchSpeed * 0.65f + instant * 0.35f)
+                                .coerceIn(-4.5f, 4.5f)
+                        }
+                        scratchLastMoveAt = now
+                        disc.scratchTo(scratchTotalDeg)
+                        val dur = svc?.durationMs ?: 0
+                        var target = scratchStartPos +
+                            (scratchTotalDeg / 360f * 3000f).toInt()
+                        target = if (dur > 500) target.coerceIn(0, dur - 250)
+                        else target.coerceAtLeast(0)
+                        scratchTargetPos = target
+                        seek.progress = target
+                        tvPos.text = fmt(target)
+                        if (now - scratchLastSentAt >= 50L) {
+                            svc?.scratchTo(target, scratchSpeed)
+                            scratchLastSentAt = now
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                    if (ev.getPointerId(ev.actionIndex) != scratchPointerId) {
+                        return@setOnTouchListener true
+                    }
+                    val wasScratching = scratching
+                    val wasCancelled = scratchCancelled
+                    endScratchGesture()
+                    // tap senza trascinamento: play/pausa come prima
+                    if (!wasScratching && !wasCancelled) svc?.togglePlay()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    endScratchGesture()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    /**
+     * Angolo del dito attorno al centro del disco, in coordinate schermo:
+     * le coordinate locali ruotano insieme alla vista, quindi si somma la
+     * rotazione attuale del disco, altrimenti lo scratch andrebbe a metà
+     * velocità e un dito fermo sembrerebbe girare. Null vicino al centro.
+     */
+    private fun discAngle(v: View, x: Float, y: Float): Float? {
+        val dx = x - v.width / 2f
+        val dy = y - v.height / 2f
+        if (hypot(dx, dy) < 24f * dp) return null
+        return Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() + v.rotation
+    }
+
+    /** Chiude lo scratch ripristinando volume/velocità e rotazione normale. */
+    private fun endScratchGesture() {
+        ui.removeCallbacks(scratchTick)
+        if (scratching) {
+            svc?.endScratch()
+            if (::disc.isInitialized) disc.endScratch()
+        }
+        scratching = false
+        scratchDown = false
+        scratchCancelled = false
+        scratchPointerId = -1
+        if (::disc.isInitialized) {
+            disc.parent?.requestDisallowInterceptTouchEvent(false)
+        }
+    }
+
+    /** Annulla il gesto in corso (cambio brano, secondo dito): niente tap dopo. */
+    private fun cancelScratchGesture() {
+        val wasDown = scratchDown
+        val pointer = scratchPointerId
+        endScratchGesture()
+        if (wasDown) {
+            scratchDown = true
+            scratchCancelled = true
+            scratchPointerId = pointer
+        }
     }
 
     // ---------------------------------------------------------------- impostazioni
@@ -1509,6 +1711,7 @@ class MainActivity : Activity(), PlaybackService.Listener {
         var newAccent = accent
         var newBgStyle = bgStyle
         var newAnim = sideAnim
+        var newScratch = scratchEnabled
         var newOutput = svc?.outputId ?: 0
         var newLang = L.language(this)
 
@@ -1608,6 +1811,19 @@ class MainActivity : Activity(), PlaybackService.Listener {
         paintLangs()
         paintOutputs()
         paintDiag()
+
+        // Scratch DJ: interruttore in sospeso come animazione/lingua, entra
+        // in vigore con Salva. Solo locale, non sincronizzato col launcher.
+        val scratchSwitch = v.findViewById<Switch>(R.id.switchScratch)
+        scratchSwitch.typeface = listFont
+        if (Build.VERSION.SDK_INT >= 23) {
+            scratchSwitch.thumbTintList = ColorStateList.valueOf(accent)
+            scratchSwitch.trackTintList = ColorStateList.valueOf(
+                (accent and 0x00FFFFFF) or 0x66000000
+            )
+        }
+        scratchSwitch.isChecked = newScratch
+        scratchSwitch.setOnCheckedChangeListener { _, want -> newScratch = want }
 
         // Telefono Bluetooth: interruttore persistente, applicato subito
         // (non aspetta «Salva», come la schermata chiamata). Stato reale e
@@ -1878,9 +2094,15 @@ class MainActivity : Activity(), PlaybackService.Listener {
                 Prefs.putInt(this, "accent", newAccent)
                 Prefs.putInt(this, "bgStyle", newBgStyle)
                 if (newAnim != sideAnim) {
+                    endScratchGesture()
                     sideAnim = newAnim
                     Prefs.putInt(this, "sideAnim", newAnim)
                     disc.setStyle(newAnim)
+                }
+                if (newScratch != scratchEnabled) {
+                    endScratchGesture()
+                    scratchEnabled = newScratch
+                    Prefs.putBool(this, "scratchDj", newScratch)
                 }
                 svc?.setOutput(newOutput)
                 val langChanged = newLang != L.language(this)

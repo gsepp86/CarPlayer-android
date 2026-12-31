@@ -17,6 +17,8 @@
     <string name="set_background">Sfondo</string>
     <string name="set_side_animation">Animazione laterale</string>
     <string name="set_language">Lingua</string>
+    <string name="set_scratch">Scratch sul disco (DJ)</string>
+    <string name="set_scratch_hint">Funziona con la vista disco: trascina il disco in cerchio</string>
     <string name="set_audio_output">USCITA AUDIO</string>
     <string name="set_audio_output_hint">Automatico usa l\'instradamento di Android, come i lettori del Play Store. Se non si sente nulla, prova una delle altre uscite.</string>
     <string name="set_calls">CHIAMATE</string>

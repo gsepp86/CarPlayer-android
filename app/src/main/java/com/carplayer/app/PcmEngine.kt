@@ -43,6 +43,8 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
     @Volatile private var pos = 0
     @Volatile private var seekTo = -1
     @Volatile private var vol = 1f
+    /** Velocità/tono scratch (1 = normale): applicata come playbackRate. */
+    @Volatile private var speed = 1f
     @Volatile private var device: AudioDeviceInfo? = null
 
     /** Livello del suono (RMS) dell'ultimo buffer decodificato, per le animazioni. */
@@ -59,6 +61,7 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
 
     override fun load(source: String, startMs: Int) {
         halt()
+        speed = 1f // ogni brano riparte a velocità e tono normali
         val gen = generation
         stop = false
         prepared = false
@@ -90,11 +93,20 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
         vol = v
     }
 
+    override fun setSpeed(speed: Float) {
+        this.speed = speed.coerceIn(0.1f, 4.5f)
+    }
+
+    /** Frequenza AudioTrack per la velocità scratch, con limiti prudenti. */
+    private fun playbackRateFor(rate: Int, s: Float): Int =
+        (rate * s).toInt().coerceIn(minOf(8000, rate), 192000)
+
     override fun setPreferredDevice(d: AudioDeviceInfo?) {
         device = d
     }
 
     override fun release() {
+        speed = 1f
         halt()
     }
 
@@ -188,6 +200,9 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
             }
             at = t
             t.setVolume(vol)
+            if (speed != 1f) {
+                try { t.playbackRate = playbackRateFor(rate, speed) } catch (e: Exception) { }
+            }
             if (Build.VERSION.SDK_INT >= 23) {
                 try { device?.let { t.setPreferredDevice(it) } } catch (e: Exception) { }
             }
@@ -223,6 +238,7 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
         var inputDone = false
         var eos = false
         var appliedVol = vol
+        var appliedSpeed = Float.NaN // primo giro: applica sempre il rate corrente
 
         while (alive(gen)) {
             val sk = seekTo
@@ -237,6 +253,19 @@ class PcmEngine(private val ctx: Context) : PlayerEngine {
                 pos = sk
                 inputDone = false
                 eos = false
+            }
+
+            // scratch: velocità e tono seguono la mano tramite playbackRate.
+            // Se l'HAL rifiuta la frequenza, si torna a quella normale invece
+            // di restare con un rate sbagliato; il seek dello scrub resta attivo.
+            if (appliedSpeed != speed) {
+                appliedSpeed = speed
+                try {
+                    val wanted = playbackRateFor(rate, speed)
+                    if (at.setPlaybackRate(wanted) != AudioTrack.SUCCESS && wanted != rate) {
+                        at.setPlaybackRate(rate)
+                    }
+                } catch (e: Exception) { }
             }
 
             if (!playing) {

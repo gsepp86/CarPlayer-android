@@ -19,6 +19,12 @@ interface PlayerEngine {
     fun pause()
     fun seekTo(ms: Int)
     fun setVolume(v: Float)
+
+    /**
+     * Velocità e tono insieme (effetto vinile) per lo scratch DJ: 1 = normale.
+     * Chi non lo supporta resta neutro; i due motori reali lo implementano.
+     */
+    fun setSpeed(speed: Float) { }
     fun setPreferredDevice(d: AudioDeviceInfo?)
     val positionMs: Int
     val durationMs: Int

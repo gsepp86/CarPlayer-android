@@ -145,6 +145,11 @@ class PlaybackService : Service() {
     private var duckToken = 0
     /** Volume locale al 12% durante l'audio telefono (oltre alla pausa). */
     private var btDucked = false
+    /** Dito sul disco (scratch DJ): volume ridotto e velocità dalla mano. */
+    private var scratching = false
+    private var scratchTarget = -1
+    private var scratchSpeed = 1f
+    val scratchActive: Boolean get() = scratching
     /** Musica messa in pausa per l'audio del telefono (vocale Bluetooth). */
     private var pausedByBtAudio = false
     /** Pausa/ripresa comandate da AudioTelefono, non dall'utente. */
@@ -299,6 +304,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        endScratch()
         AudioTelefono.setHooks(null)
         savePosition()
         main.removeCallbacks(callWatch)
@@ -568,6 +574,60 @@ class PlaybackService : Service() {
         }
     }
 
+    // ---------------------------------------------------------------- scratch DJ
+
+    /**
+     * Dito sul vinile: volume ridotto (combinato col ducking già attivo) e
+     * velocità quasi ferma finché la mano non si muove. Play/pausa non cambiano:
+     * se era in pausa resta in pausa alla nuova posizione.
+     */
+    fun beginScratch() {
+        if (current == null) return
+        scratching = true
+        scratchTarget = positionMs
+        scratchSpeed = 0.1f
+        engine?.setSpeed(scratchSpeed)
+        applyVolume()
+    }
+
+    /**
+     * Aggiornamento scratch dalla schermata (circa ogni 50 ms): [targetMs] è la
+     * posizione del dito (un giro = circa 3 s di brano), [speed] è firmata
+     * (positiva avanti, negativa indietro). Avanti velocità e tono seguono la
+     * mano su entrambi i motori; indietro è uno scrub con seek ravvicinati,
+     * non audio inverso vero. Il seek parte solo se il bersaglio si è spostato
+     * abbastanza o il motore è rimasto indietro, così tenere fermo il disco
+     * non fa sbattere il decoder con seek identici.
+     */
+    fun scratchTo(targetMs: Int, speed: Float) {
+        if (!scratching || current == null) return
+        val dur = durationMs
+        val target = if (dur > 0) targetMs.coerceIn(0, dur) else targetMs.coerceAtLeast(0)
+        scratchSpeed = kotlin.math.abs(speed).coerceIn(0.1f, 4.5f)
+        engine?.setSpeed(scratchSpeed)
+        pendingPos = target
+        if (kotlin.math.abs(target - scratchTarget) >= 40 ||
+            kotlin.math.abs(positionMs - target) > 300
+        ) {
+            scratchTarget = target
+            if (prepared) engine?.seekTo(target)
+        }
+    }
+
+    /**
+     * Fine scratch (rilascio, annullamento, cambio brano): velocità e tono
+     * tornano normali e il volume torna quello del solo ducking eventuale.
+     * Non avvia né mette in pausa: lo stato play/pausa resta com'era.
+     */
+    fun endScratch() {
+        val was = scratching
+        scratching = false
+        scratchTarget = -1
+        scratchSpeed = 1f
+        engine?.setSpeed(1f)
+        if (was) applyVolume()
+    }
+
     /** Uscita scelta a mano (0 = automatica). */
     val outputId: Int get() = route.manualSink
 
@@ -717,6 +777,9 @@ class PlaybackService : Service() {
 
     private fun loadTrack(i: Int, play: Boolean, posMs: Int = 0) {
         val t = queue.getOrNull(i) ?: return
+        // cambio brano: scratch chiuso e motore riusato rimesso a velocità 1
+        // prima del caricamento, così il nuovo brano non eredita tono/volume
+        endScratch()
         index = i
         upcoming = -1
         prepared = false
@@ -750,6 +813,7 @@ class PlaybackService : Service() {
             e = n
         }
         e.setVolume(volumeNow())
+        e.setSpeed(if (scratching) scratchSpeed else 1f)
         route.chosen()?.let { e.setPreferredDevice(it) }
         try {
             e.load(source, startMs)
@@ -764,6 +828,7 @@ class PlaybackService : Service() {
         errors = 0
         lastError = ""
         applyVolume()
+        engine?.setSpeed(if (scratching) scratchSpeed else 1f)
         if (pendingPos > 0) engine?.seekTo(pendingPos)
         if (pendingPlay) {
             requestFocus()
@@ -778,6 +843,7 @@ class PlaybackService : Service() {
     }
 
     private fun onCompleted() {
+        endScratch()
         if (repeat == 2) {
             // Ripeti-brano: il brano cercato si ripete e il ritorno resta
             // pendente finché l'utente non cambia repeat o brano.
@@ -882,13 +948,18 @@ class PlaybackService : Service() {
         }
     }
 
-    private fun volumeNow(): Float = when {
-        btDucked -> BT_DUCK_VOLUME
-        ducked -> DUCK_VOLUME
-        else -> 1f
+    private fun volumeNow(): Float {
+        val base = when {
+            btDucked -> BT_DUCK_VOLUME
+            ducked -> DUCK_VOLUME
+            else -> 1f
+        }
+        // lo scratch si combina col ducking esistente, non lo sostituisce
+        return if (scratching) base * SCRATCH_VOLUME else base
     }
 
     private fun applyVolume() {
+        duckToken++ // l'ultimo volume deciso vince su eventuali rampe in corso
         engine?.setVolume(volumeNow())
     }
 
@@ -1059,6 +1130,8 @@ class PlaybackService : Service() {
         /** Volume della musica mentre parla un'altra fonte (WhatsApp, navigatore…). */
         private const val DUCK_VOLUME = 0.18f
         private const val BT_DUCK_VOLUME = 0.12f
+        /** Fattore volume mentre la mano tiene il disco (scratch DJ). */
+        private const val SCRATCH_VOLUME = 0.25f
         /** Attesa prima di rialzare, così i suoni brevi non fanno "pompare" il volume. */
         private const val DUCK_HOLD_MS = 900L
     }

@@ -17,6 +17,8 @@
     <string name="set_background">Background</string>
     <string name="set_side_animation">Side animation</string>
     <string name="set_language">Language</string>
+    <string name="set_scratch">Record scratch (DJ)</string>
+    <string name="set_scratch_hint">Works with the record view: drag the record in a circle</string>
     <string name="set_audio_output">AUDIO OUTPUT</string>
     <string name="set_audio_output_hint">Automatic uses Android routing, like Play Store players. If you hear nothing, try one of the other outputs.</string>
     <string name="set_calls">CALLS</string>

@@ -8,6 +8,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.File
@@ -67,6 +68,7 @@ class ExoEngine(context: Context) : PlayerEngine {
 
     override fun load(source: String, startMs: Int) {
         prepared = false
+        setSpeed(1f) // ogni brano riparte a velocità e tono normali
         // content:// è la via sicura (anche su USB); i percorsi restano supportati
         val uri = if (source.contains("://")) Uri.parse(source) else Uri.fromFile(File(source))
         val item = MediaItem.fromUri(uri)
@@ -93,6 +95,12 @@ class ExoEngine(context: Context) : PlayerEngine {
         player.volume = v.coerceIn(0f, 1f)
     }
 
+    /** Scratch: velocità e tono seguono la mano, come un vinile vero. */
+    override fun setSpeed(speed: Float) {
+        val s = speed.coerceIn(0.1f, 4.5f)
+        try { player.playbackParameters = PlaybackParameters(s, s) } catch (e: Exception) { }
+    }
+
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun setPreferredDevice(d: AudioDeviceInfo?) {
         if (Build.VERSION.SDK_INT >= 23) {
@@ -114,6 +122,7 @@ class ExoEngine(context: Context) : PlayerEngine {
 
     override fun release() {
         prepared = false
+        setSpeed(1f)
         try { player.removeListener(listener) } catch (e: Exception) { }
         try { player.stop() } catch (e: Exception) { }
         try { player.release() } catch (e: Exception) { }

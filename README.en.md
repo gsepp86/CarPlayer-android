@@ -11,6 +11,7 @@ Offline music player for Android head units (and phones) with a simple interface
 ## Features
 
 - Spinning vinyl (or cassette, equalizer, wave, coloured smoke) with album cover
+- Optional **record scratch (DJ)**, off by default (Settings → **Record scratch (DJ)** → Save): vinyl view only — drag the record in a circle, one turn is about 3 seconds of track; forwards speed and pitch follow your hand, backwards is a scrub with frequent seeks (not true reverse audio). Volume drops while you hold the record and returns on release; a short tap is still play/pause. Cassette and other animations are unchanged.
 - Folder queue, favourites, search across all music folders
 - Background playback, steering-wheel/Bluetooth controls, ducking for other audio
 - Full-screen call screen and Bluetooth phone options synced with CarLauncherCP
